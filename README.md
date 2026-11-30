@@ -20,3 +20,9 @@
 ## 上線前
 - 核銷 PIN 目前是 1225（`config.js` 的 `staffPin`）；`salt` 建議改成只有工作人員知道的字串。
 - 網址加 `#demo` 可解鎖全部關卡測試；測完在收藏冊按「清除進度」。
+
+## 全校點亮聖誕樹（tree.html）
+- 放在圖書館大螢幕或投影上：`https://chi0305-gif.github.io/merrychristmas/tree.html`
+- 每位學生完賽就點亮一顆燈，每 15 秒自動更新；目標燈數在 `config.js` 的 `treeGoal`。
+- 名單只顯示遮住中間字的姓名（王○明）。網址加 `#demo` 可看示範畫面。
+- 需要新版 Apps Script（有 `?action=stats` 統計功能）。

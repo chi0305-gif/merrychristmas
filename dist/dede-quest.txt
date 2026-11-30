@@ -554,6 +554,8 @@ details.cb[open] summary { margin-bottom: 8px; }
 .seal-stamp { position: absolute; right: 2px; top: -46px; width: 96px; transform: rotate(-14deg); opacity: .92; animation: stampin .55s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes stampin { from { transform: rotate(-30deg) scale(2.4); opacity: 0; } }
 .redeem-tip { text-align: center; font-size: 15px; }
+.tree-note { text-align: center; font-size: 15px; background: #E3F4EC; color: #1D5C3A; border-radius: 14px; padding: 10px 12px; line-height: 1.6; }
+.tree-note b { color: #CC1F26; }
 /* ---------- certificate ---------- */
 .cert { text-align: center; display: grid; gap: 12px; justify-items: center; padding: 28px 20px; background:
   radial-gradient(circle at 100% 0, var(--gold-soft) 0 70px, transparent 71px),
@@ -954,6 +956,10 @@ window.QUEST_CONFIG = {
   sheetUrl: "https://script.google.com/macros/s/AKfycbznB1yG8wRwrBhycCbSwixpEiXsCpG6Ihb_uUaIRBJ6-Xs_tQMuXp6KjKQYRF1fEoIt/exec",
   // 要和 Apps Script 裡的 TOKEN 相同
   sheetToken: "swsh-xmas-2026",
+
+  // 全校點亮聖誕樹（tree.html）：目標燈數、遊戲網址（螢幕上的 QR Code 會連到這裡）
+  treeGoal: 300,
+  gameUrl: "https://chi0305-gif.github.io/merrychristmas/",
   // 完賽驗證碼用的鹽值（請在活動前改成只有工作人員知道的字串）
   salt: "dede-xmas-2026",
 
@@ -1705,8 +1711,9 @@ function renderCert() {
     </div>
     ${CERT_SANTA}`;
   const sb = $("#staffBox");
-  const head = `<p class="redeem-tip">請回到 <b>${esc(C.redeemPlace || "櫃台")}</b>，把這個畫面給館長看，兌換聖誕小禮物。</p>
+  const head = `<p class="tree-note" id="treeNote">✦ 你點亮了<b>全校聖誕樹</b>的一顆燈！</p><p class="redeem-tip">請回到 <b>${esc(C.redeemPlace || "櫃台")}</b>，把這個畫面給館長看，兌換聖誕小禮物。</p>
 `;
+  setTimeout(showTreeCount, 2500);
   if (S.redeemedAt) { sb.innerHTML = head + `<p class="note" style="text-align:center">館長已在 ${fmtDate(S.redeemedAt)} 蓋章，禮物兌換完成。謝謝參加！</p>`; }
   else {
     sb.innerHTML = head + `<b style="font-size:15px;color:var(--red)">館長蓋章</b><p class="note">由館長輸入 PIN 蓋章，蓋章後證書上會出現金色的「已兌換」圓戳章。</p>
@@ -1717,6 +1724,16 @@ function renderCert() {
       else { $("#pinErr").textContent = "PIN 不正確。"; shake($("#staffPin")); }
     });
   }
+}
+
+/* 完賽頁：讀取全校聖誕樹目前點亮幾顆燈 */
+async function showTreeCount() {
+  if (!C.sheetUrl) return;
+  try {
+    const d = await (await fetch(C.sheetUrl + "?action=stats&t=" + Date.now(), { cache: "no-store" })).json();
+    const el = $("#treeNote");
+    if (el && typeof d.lit === "number") el.innerHTML = `✦ 你點亮了<b>全校聖誕樹</b>的一顆燈！<br>目前全校已點亮 <b>${d.lit}</b> / ${C.treeGoal || 300} 顆`;
+  } catch (e) { /* 讀不到就只顯示第一行 */ }
 }
 
 /* 證書素材 */

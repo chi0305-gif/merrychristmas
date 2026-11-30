@@ -18,6 +18,10 @@ window.QUEST_CONFIG = {
   sheetUrl: "https://script.google.com/macros/s/AKfycbznB1yG8wRwrBhycCbSwixpEiXsCpG6Ihb_uUaIRBJ6-Xs_tQMuXp6KjKQYRF1fEoIt/exec",
   // 要和 Apps Script 裡的 TOKEN 相同
   sheetToken: "swsh-xmas-2026",
+
+  // 全校點亮聖誕樹（tree.html）：目標燈數、遊戲網址（螢幕上的 QR Code 會連到這裡）
+  treeGoal: 300,
+  gameUrl: "https://chi0305-gif.github.io/merrychristmas/",
   // 完賽驗證碼用的鹽值（請在活動前改成只有工作人員知道的字串）
   salt: "dede-xmas-2026",
 

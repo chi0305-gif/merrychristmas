@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>全校點亮聖誕樹</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@700;900&family=Lilita+One&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+/* 圖書館大螢幕用：左邊一棵大聖誕樹（每位完賽學生點亮一顆燈），右邊是燈數、最新點燈名單和 QR Code。 */
+:root {
+  --night: #102B22; --night-2: #0A1D17; --red: #CC1F26; --red-deep: #9E1A1F; --pink: #F3B8C8;
+  --gold: #E9B949; --gold-deep: #B8862F; --mint: #2DBE8A; --cream: #FFF8EF; --ink: #3B2F2A;
+  --cute: "Chiron GoRound TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --pop: "Lilita One", "Chiron GoRound TC", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: radial-gradient(circle at 20% 0%, rgba(233,185,73,.18), transparent 40%), radial-gradient(circle at 100% 70%, rgba(204,31,38,.22), transparent 45%), linear-gradient(var(--night), var(--night-2));
+  color: var(--cream); font-family: var(--cute); overflow: hidden;
+}
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.stage { position: relative; z-index: 1; height: 100%; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2vw;
+  padding: max(2vh, env(safe-area-inset-top, 0px)) max(3vw, env(safe-area-inset-right, 0px)) max(2vh, env(safe-area-inset-bottom, 0px)) max(3vw, env(safe-area-inset-left, 0px)); }
+.treebox { position: relative; min-height: 0; display: grid; place-items: center; }
+.treebox svg { width: 100%; height: 100%; max-height: 96vh; overflow: visible; }
+.panel { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2.2vh; }
+.eyebrow { font-family: var(--pop); letter-spacing: .3em; color: var(--gold); font-size: clamp(14px, 1.4vw, 22px); }
+h1 { margin: 0; font-weight: 900; font-size: clamp(32px, 4.4vw, 76px); line-height: 1.1; color: var(--cream); text-shadow: 0 4px 0 var(--red-deep); }
+h1 b { color: var(--gold); }
+.count { display: flex; align-items: baseline; gap: .6vw; }
+.count .n { font-family: var(--pop); font-size: clamp(64px, 9vw, 170px); line-height: .9; color: var(--gold); text-shadow: 0 0 30px rgba(233,185,73,.55); font-variant-numeric: tabular-nums; }
+.count .n.bump { animation: bump .7s cubic-bezier(.3,1.6,.5,1); }
+@keyframes bump { 30% { transform: scale(1.18); } }
+.count .of { font-size: clamp(20px, 2.2vw, 40px); color: #CFE0D6; }
+.bar { height: clamp(14px, 1.6vh, 22px); border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: repeating-linear-gradient(-45deg, var(--red) 0 14px, #E4454B 14px 28px); transition: width 1.2s ease; }
+.hint { font-size: clamp(15px, 1.5vw, 26px); color: #CFE0D6; }
+.hint b { color: var(--cream); }
+.recent { background: rgba(255,255,255,.07); border-radius: 18px; padding: 1.6vh 1.4vw; display: grid; gap: .9vh; }
+.recent h2 { margin: 0 0 .4vh; font-size: clamp(15px, 1.4vw, 24px); color: var(--gold); letter-spacing: .1em; }
+.recent ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .7vh; }
+.recent li { display: flex; align-items: center; gap: .8vw; font-size: clamp(15px, 1.5vw, 26px); animation: slidein .6s ease both; }
+.recent li .dot { width: .8em; height: .8em; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); flex: none; }
+.recent li .t { margin-left: auto; color: #9FBCAE; font-size: .8em; }
+.recent .empty { color: #9FBCAE; font-size: clamp(14px, 1.3vw, 22px); }
+@keyframes slidein { from { transform: translateX(20px); opacity: 0; } }
+.join { display: flex; align-items: center; gap: 1.4vw; background: var(--cream); color: var(--ink); border-radius: 18px; padding: 1.4vh 1.4vw; }
+.join .qr { width: clamp(90px, 11vw, 190px); flex: none; background: #FFFFFF; padding: 6px; border-radius: 10px; }
+.join .qr svg { display: block; width: 100%; height: auto; }
+.join b { display: block; font-size: clamp(18px, 2vw, 36px); color: var(--red); }
+.join span { font-size: clamp(13px, 1.2vw, 20px); color: #6B5A50; word-break: break-all; }
+.status { position: fixed; right: 12px; bottom: 8px; font-family: "Noto Sans TC", sans-serif; font-size: 12px; color: #7FA294; z-index: 2; }
+.goal { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }
+.goal div { background: var(--red); color: var(--cream); font-weight: 900; font-size: clamp(32px, 6vw, 110px); padding: 2vh 4vw; border-radius: 24px; box-shadow: 0 0 0 8px var(--gold), 0 20px 60px rgba(0,0,0,.5); animation: pop 1s cubic-bezier(.3,1.6,.5,1) both, fadeout .8s ease 5.5s forwards; text-align: center; }
+.goal small { display: block; font-size: .35em; font-weight: 700; color: #FFE6A8; }
+@keyframes pop { from { transform: scale(.3); opacity: 0; } }
+@keyframes fadeout { to { opacity: 0; transform: scale(.9); } }
+/* 樹上的燈 */
+.light { transition: fill .6s, opacity .6s; }
+.light.on { filter: url(#glow); animation: twinkle var(--d, 2s) ease-in-out infinite alternate; }
+.light.new { animation: newlight 1.4s cubic-bezier(.3,1.6,.5,1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes twinkle { from { opacity: .55; } to { opacity: 1; } }
+@keyframes newlight { 0% { transform: scale(0); } 40% { transform: scale(3); } 100% { transform: scale(1); } }
+.topstar { transition: fill 1s; transform-box: fill-box; transform-origin: center; }
+.topstar.on { fill: #FFD36B; filter: url(#glow); animation: spinstar 8s linear infinite; }
+@keyframes spinstar { to { transform: rotate(360deg); } }
+@media (max-aspect-ratio: 1/1) {
+  body { overflow: auto; }
+  .stage { grid-template-columns: 1fr; height: auto; }
+  .treebox svg { max-height: 62vh; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="stage">
+  <div class="treebox"><svg id="tree" viewBox="0 0 1000 1000" role="img" aria-label="全校聖誕樹"></svg></div>
+  <div class="panel">
+    <div class="eyebrow" id="eventName">SWSH CHRISTMAS</div>
+    <h1>全校一起<br>點亮<b>聖誕樹</b></h1>
+    <div class="count"><span class="n" id="lit">0</span><span class="of">/ <span id="goal">300</span> 顆燈</span></div>
+    <div class="bar"><i id="bar"></i></div>
+    <p class="hint" id="hint">每完成一次「叮叮噹！聖誕閱讀闖關」，就為聖誕樹點亮一顆燈！</p>
+    <div class="recent"><h2>✦ 最新點燈</h2><ol id="recent"></ol></div>
+    <div class="join"><div class="qr" id="qr"></div><div><b>掃我一起點燈！</b><span id="url"></span></div></div>
+  </div>
+</div>
+<div class="status" id="status"></div>
+<div class="goal" id="goalBox" hidden><div>🎄 目標達成！<small>全校一起點亮了聖誕樹</small></div></div>
+
+<script src="vendor/qrcode.js"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+"use strict";
+const C = window.QUEST_CONFIG;
+const GOAL = C.treeGoal || 300;
+const DEMO = location.hash === "#demo";
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const COLORS = ["#FF5A4E", "#FFD36B", "#5FD38D", "#7CC4FF", "#F3B8C8", "#FFFFFF"];
+
+/* 固定亂數：每次打開，燈的位置和點亮順序都一樣 */
+let seed = 20261225;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+
+/* ---------- 畫樹 ---------- */
+const svg = $("#tree");
+const TOP = 120, BOTTOM = 860, CX = 500, HALF = 400;
+const halfAt = (y) => 40 + (HALF - 40) * (y - TOP) / (BOTTOM - TOP);
+function starPath(cx, cy, R, r) { let d = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R; d += (i ? "L" : "M") + (cx + rr * Math.cos(a)).toFixed(1) + " " + (cy + rr * Math.sin(a)).toFixed(1); } return d + "Z"; }
+let body = `<defs><filter id="glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#145C3F"/><stop offset=".5" stop-color="#1E7A52"/><stop offset="1" stop-color="#0F4A33"/></linearGradient></defs>
+  <ellipse cx="500" cy="935" rx="430" ry="46" fill="#FFFFFF" opacity=".9"/>
+  <rect x="465" y="850" width="70" height="80" rx="6" fill="#7A4126"/>`;
+// 四層樹冠
+[[TOP + 20, 330], [300, 490], [470, 650], [640, BOTTOM]].forEach(([y0, y1], i) => {
+  const h0 = i === 0 ? 0 : halfAt(y0) * 0.55, h1 = halfAt(y1) + 18;
+  body += `<path d="M${CX - h0} ${y0} L${CX + h0} ${y0} L${CX + h1} ${y1} Q${CX} ${y1 + 36} ${CX - h1} ${y1}Z" fill="url(#tg)"/>`;
+  body += `<path d="M${CX - h1} ${y1} Q${CX} ${y1 + 36} ${CX + h1} ${y1}" stroke="#FFFFFF" stroke-width="7" fill="none" opacity=".85" stroke-linecap="round"/>`;
+});
+// 禮物
+[[290, 945, 70, "#CC1F26", "#E9B949"], [372, 958, 54, "#2DBE8A", "#FFFFFF"], [622, 950, 62, "#F3B8C8", "#CC1F26"], [705, 960, 48, "#E9B949", "#CC1F26"]].forEach(([x, y, w, c1, c2]) => {
+  body += `<g><rect x="${x - w / 2}" y="${y - w * .7}" width="${w}" height="${w * .7}" rx="5" fill="${c1}"/><rect x="${x - 5}" y="${y - w * .7}" width="10" height="${w * .7}" fill="${c2}"/><path d="M${x} ${y - w * .7} C${x - 22} ${y - w * .7 - 20} ${x - 26} ${y - w * .7} ${x} ${y - w * .7}Z M${x} ${y - w * .7} C${x + 22} ${y - w * .7 - 20} ${x + 26} ${y - w * .7} ${x} ${y - w * .7}Z" fill="${c2}"/></g>`;
+});
+// 燈的位置：沿著一條條彩帶曲線排列，數量依該行寬度分配
+const N = GOAL, ROWS = Math.max(8, Math.round(Math.sqrt(N) * 0.95));
+const rowYs = Array.from({ length: ROWS }, (_, i) => TOP + 70 + (BOTTOM - TOP - 90) * (i / (ROWS - 1)));
+const widths = rowYs.map((y) => halfAt(y) * 2);
+const tw = widths.reduce((a, b) => a + b, 0);
+let counts = widths.map((w) => Math.max(2, Math.round(N * w / tw)));
+let diff = N - counts.reduce((a, b) => a + b, 0);
+for (let i = ROWS - 1; diff !== 0; i = (i - 1 + ROWS) % ROWS) { if (diff > 0) { counts[i]++; diff--; } else if (counts[i] > 2) { counts[i]--; diff++; } }
+const pts = [];
+rowYs.forEach((y, r) => {
+  const n = counts[r], h = halfAt(y) * 0.92, sag = 18 + r * 1.2, tilt = (r % 2 ? 1 : -1) * 10;
+  body += `<path d="M${CX - h} ${y - tilt} Q${CX} ${y + sag * 2} ${CX + h} ${y + tilt}" stroke="#E9B949" stroke-width="2" fill="none" opacity=".35"/>`;
+  for (let k = 0; k < n; k++) {
+    const t = n === 1 ? .5 : (k + .5) / n, x = CX - h + 2 * h * t;
+    const yy = (1 - t) * (1 - t) * (y - tilt) + 2 * (1 - t) * t * (y + sag * 2) + t * t * (y + tilt);
+    pts.push([x, yy]);
+  }
+});
+const order = pts.map((_, i) => i);
+for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+const lightR = Math.max(5, Math.min(11, 2600 / Math.sqrt(N) / 9));
+body += pts.map(([x, y], i) => `<circle class="light" id="L${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${lightR.toFixed(1)}" fill="#2B4A3D" style="--d:${(1.2 + rnd() * 1.8).toFixed(2)}s"/>`).join("");
+body += `<path class="topstar" id="topstar" d="${starPath(CX, TOP, 58, 24)}" fill="#6B5A2E" stroke="#E9B949" stroke-width="4" stroke-linejoin="round"/>`;
+svg.innerHTML = body;
+
+/* ---------- 更新畫面 ---------- */
+let shown = 0, goalShown = false;
+function setLit(n, recent) {
+  const prev = shown; shown = n;
+  const onCount = Math.min(n, N);
+  for (let k = 0; k < N; k++) {
+    const el = document.getElementById("L" + order[k]);
+    if (k < onCount) {
+      if (!el.classList.contains("on")) {
+        el.setAttribute("fill", COLORS[k % COLORS.length]); el.classList.add("on");
+        if (prev > 0 && k >= prev) { el.classList.add("new"); setTimeout(() => el.classList.remove("new"), 1500); }
+      }
+    } else { el.classList.remove("on"); el.setAttribute("fill", "#2B4A3D"); }
+  }
+  const lit = $("#lit"); lit.textContent = n;
+  if (n > prev && prev > 0) { lit.classList.remove("bump"); void lit.offsetWidth; lit.classList.add("bump"); }
+  $("#bar").style.width = Math.min(100, n / N * 100) + "%";
+  $("#topstar").classList.toggle("on", n >= N);
+  $("#hint").innerHTML = n >= N ? `目標達成！已經點亮 <b>${n}</b> 顆燈，謝謝每一位聖誕故事收藏家！`
+    : `再 <b>${N - n}</b> 位同學完成闖關，就能點亮整棵聖誕樹！`;
+  if (n >= N && !goalShown && prev < N && prev > 0) { goalShown = true; const g = $("#goalBox"); g.hidden = false; setTimeout(() => (g.hidden = true), 6500); }
+  if (recent) {
+    $("#recent").innerHTML = recent.length ? recent.slice(0, 6).map((r, i) => `<li><span class="dot" style="--c:${COLORS[i % COLORS.length]}"></span>${esc(r.cls)} 班 ${esc(r.name)} 點亮了一顆燈<span class="t">${ago(r.at)}</span></li>`).join("")
+      : `<li class="empty">還沒有人點燈，快來當第一位！</li>`;
+  }
+}
+function ago(iso) {
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  return s < 60 ? "剛剛" : s < 3600 ? Math.floor(s / 60) + " 分鐘前" : s < 86400 ? Math.floor(s / 3600) + " 小時前" : Math.floor(s / 86400) + " 天前";
+}
+
+/* ---------- 讀取試算表 ---------- */
+async function load() {
+  try {
+    const r = await fetch(C.sheetUrl + "?action=stats&t=" + Date.now(), { cache: "no-store" });
+    const d = await r.json();
+    if (typeof d.lit !== "number") throw new Error("試算表程式還沒更新到有統計功能的版本");
+    setLit(d.lit, d.recent);
+    $("#status").textContent = "最後更新 " + new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
+  } catch (e) {
+    $("#status").textContent = "暫時讀不到資料，稍後自動重試（" + (e.message || e) + "）";
+  }
+}
+
+/* ---------- 示範模式：網址加 #demo ---------- */
+function demo() {
+  const names = ["示範同學", "王○明", "陳○美", "林○華", "張○", "李○恩"], recent = [];
+  let n = Math.round(N * 0.42);
+  const step = () => {
+    const add = 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < add; i++) recent.unshift({ cls: String(201 + Math.floor(Math.random() * 12)), name: names[Math.floor(Math.random() * names.length)], at: new Date().toISOString() });
+    n += add; setLit(n, recent.slice(0, 6));
+  };
+  setLit(n, []); setInterval(step, 3000);
+  $("#status").textContent = "示範模式（數字是假的）";
+}
+
+/* ---------- 初始化 ---------- */
+$("#goal").textContent = N;
+$("#eventName").textContent = C.eventName || "SWSH CHRISTMAS";
+const url = C.gameUrl || location.href.replace(/tree\.html.*$/, "");
+$("#url").textContent = url.replace(/^https?:\/\//, "");
+try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("#qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) {}
+if (DEMO || !C.sheetUrl) demo(); else { load(); setInterval(load, 15000); }
+
+/* ---------- 飄雪 ---------- */
+(function snow() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = $("#snow"), x = cv.getContext("2d"); let W, H;
+  const size = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; }; size(); addEventListener("resize", size);
+  const f = Array.from({ length: 90 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1 + Math.random() * 3, s: .3 + Math.random() * .9, p: Math.random() * 6 }));
+  (function draw() {
+    x.clearRect(0, 0, W, H); x.fillStyle = "rgba(255,255,255,.8)";
+    for (const k of f) { k.y += k.s; k.p += .01; k.x += Math.sin(k.p) * .4; if (k.y > H + 5) { k.y = -5; k.x = Math.random() * W; } x.beginPath(); x.arc(k.x, k.y, k.r, 0, 7); x.fill(); }
+    requestAnimationFrame(draw);
+  })();
+})();
+})();
+</script>
+</body>
+</html>

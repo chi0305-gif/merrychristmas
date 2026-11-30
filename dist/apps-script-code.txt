@@ -36,9 +36,45 @@ function setup() {
   if (blank && blank.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(blank);
 }
 
-/** 打開網址測試用 */
-function doGet() {
+/** 打開網址測試用；?action=stats 回傳「全校點亮聖誕樹」的統計 */
+function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'stats') {
+    return ContentService.createTextOutput(stats_()).setMimeType(ContentService.MimeType.JSON);
+  }
   return json_({ ok: true, msg: 'SWSH Christmas Quest recorder is running' });
+}
+
+/** 統計：完賽人數＝點亮的燈數。姓名只回傳遮住中間字的版本（王○明），完整姓名不會離開試算表 */
+function stats_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('stats');
+  if (hit) return hit;
+  const sum = getSummary_(SpreadsheetApp.getActiveSpreadsheet());
+  const last = sum.getLastRow();
+  const rows = last > 1 ? sum.getRange(2, 1, last - 1, HEAD.length).getValues() : [];
+  const done = rows.filter(function (r) { return r[COL.finish] instanceof Date; })
+    .sort(function (a, b) { return b[COL.finish] - a[COL.finish]; });
+  const byClass = {};
+  done.forEach(function (r) { const c = String(r[COL.cls]); byClass[c] = (byClass[c] || 0) + 1; });
+  const out = JSON.stringify({
+    ok: true,
+    lit: done.length,
+    started: rows.filter(function (r) { return r[COL.name]; }).length,
+    byClass: byClass,
+    recent: done.slice(0, 8).map(function (r) {
+      return { cls: String(r[COL.cls]), name: mask_(String(r[COL.name])), at: r[COL.finish].toISOString() };
+    }),
+    updated: new Date().toISOString()
+  });
+  cache.put('stats', out, 10);
+  return out;
+}
+
+function mask_(name) {
+  const s = name.trim();
+  if (s.length <= 1) return s;
+  if (s.length === 2) return s[0] + '○';
+  return s[0] + '○'.repeat(s.length - 2) + s[s.length - 1];
 }
 
 /** 遊戲送來的紀錄：每位學生（每一次遊戲）一列，持續更新 */
@@ -61,7 +97,7 @@ function doPost(e) {
     row[COL.cls] = d.cls; row[COL.seat] = d.seat; row[COL.name] = d.name;
     if (!row[COL.start]) row[COL.start] = d.startedAt ? new Date(d.startedAt) : now;
     if (d.type === 'stage' && d.stage >= 1 && d.stage <= 5) row[COL.stage1 + d.stage - 1] = txt_(d.dur || '完成');
-    if (d.type === 'finish') { row[COL.finish] = now; row[COL.elapsed] = txt_(d.elapsed); row[COL.stars] = txt_(d.total + '/15'); }
+    if (d.type === 'finish') { CacheService.getScriptCache().remove('stats'); row[COL.finish] = now; row[COL.elapsed] = txt_(d.elapsed); row[COL.stars] = txt_(d.total + '/15'); }
     if (d.type === 'redeem') row[COL.redeem] = now;
     row[COL.updated] = now; row[COL.id] = d.sid;
     sum.getRange(r, 1, 1, n).setValues([row]);
