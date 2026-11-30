@@ -73,6 +73,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     <div class="lbl">距離平安夜</div>
     <div class="cd" id="cd">--</div>
     <div id="wx">氣溫 -6°C　風速 2.4 m/s</div>
+    <div id="sleighSt">雪橇：在小木屋旁休息</div>
     <div class="focus" id="focus">聖誕小木屋 Christmas Cabin</div>
   </div>
   <div class="panel br">
@@ -2558,14 +2559,86 @@ class MB {
       for (const q of [a, b, c, a, c, d]) this.v(q[0] * r, q[1] * r, q[2] * r, q[0], q[1], q[2], q[0], q[1]);
     }
   }
-  torus(R, r, s1, s2) {
+  ellip(rx, ry, rz, la, lo) {
+    for (let i = 0; i < la; i++) for (let j = 0; j < lo; j++) {
+      const t0 = i / la * Math.PI, t1 = (i + 1) / la * Math.PI, p0 = j / lo * 6.2832, p1 = (j + 1) / lo * 6.2832;
+      const P = (t, q) => [Math.sin(t) * Math.cos(q), Math.cos(t), Math.sin(t) * Math.sin(q)];
+      for (const q of [P(t0, p0), P(t0, p1), P(t1, p1), P(t0, p0), P(t1, p1), P(t1, p0)]) { let nx = q[0] / rx, ny = q[1] / ry, nz = q[2] / rz; const l = Math.hypot(nx, ny, nz) || 1; this.v(q[0] * rx, q[1] * ry, q[2] * rz, nx / l, ny / l, nz / l, 0, 0); }
+    }
+  }
+  stick(ax, ay, az, bx, by, bz, r, seg) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz);
+    this.setT(ax, ay, az, Math.atan2(dz / L, dy / L), 0, -Math.asin(dx / L), 1); this.cyl(0, L, r, seg || 5);
+  }
+  mark(n0, mat, u, w) { for (let k = n0; k < this.n; k++) { this.a[k * 12 + 9] = mat; this.a[k * 12 + 10] = u; this.a[k * 12 + 11] = w; } }
+  torus(R, r, s1, s2, A0, A1) {
+    if (A0 === undefined) { A0 = 0; A1 = 6.2832; }
     for (let i = 0; i < s1; i++) for (let j = 0; j < s2; j++) {
       const pt = (a, b) => { const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); return [(R + r * cb) * ca, (R + r * cb) * sa, r * sb, cb * ca, cb * sa, sb]; };
-      const a0 = i / s1 * 6.2832, a1 = (i + 1) / s1 * 6.2832, b0 = j / s2 * 6.2832, b1 = (j + 1) / s2 * 6.2832;
+      const a0 = A0 + i / s1 * (A1 - A0), a1 = A0 + (i + 1) / s1 * (A1 - A0), b0 = j / s2 * 6.2832, b1 = (j + 1) / s2 * 6.2832;
       const q = [pt(a0, b0), pt(a1, b0), pt(a1, b1), pt(a0, b0), pt(a1, b1), pt(a0, b1)];
       for (const p of q) this.v(p[0], p[1], p[2], p[3], p[4], p[5], a0, b0);
     }
   }
+}
+
+
+/* ================= 麋鹿與雪橇模型（面向 +z，原點在地面） ================= */
+function buildDeer() {
+  const mb = new MB(30000), br = [.4, .26, .15], lt = [.74, .62, .47];
+  mb.setT(0, 1.05, 0, 0, 0, 0, 1); mb.c(br[0], br[1], br[2], MAT.DIFFUSE); mb.ellip(.32, .31, .72, 8, 14);
+  mb.setT(0, .93, .08, 0, 0, 0, 1); mb.c(lt[0], lt[1], lt[2]); mb.ellip(.27, .2, .56, 6, 12);
+  mb.setT(0, 1.18, .55, .62, 0, 0, 1); mb.c(br[0], br[1], br[2]); mb.cyl(0, .62, .13, 10);
+  mb.setT(0, 1.7, .98, .35, 0, 0, 1); mb.ellip(.15, .15, .27, 6, 12);
+  mb.setT(0, 1.62, 1.18, .35, 0, 0, 1); mb.c(lt[0], lt[1], lt[2]); mb.ellip(.1, .09, .13, 5, 10);
+  mb.setT(0, 1.6, 1.3, 0, 0, 0, 1); mb.c(.32, .06, .05); mb.sphere(.055, 5, 8);
+  mb.c(.03, .02, .02); for (const sx of [-.09, .09]) { mb.setT(sx, 1.77, 1.07, 0, 0, 0, 1); mb.sphere(.026, 4, 6); }
+  mb.c(br[0], br[1], br[2]); for (const sg of [-1, 1]) { mb.setT(sg * .13, 1.82, .9, 0, 0, -sg * 1.1, 1); mb.cone(0, .17, .05, 6, 0, 0); }
+  mb.c(.62, .5, .35, MAT.DIFFUSE);
+  for (const sg of [-1, 1]) {
+    for (const [a, b, r] of [[[.07, 1.84, .92], [.18, 2.15, .82], .028], [[.18, 2.15, .82], [.3, 2.42, .62], .022], [[.18, 2.15, .82], [.12, 2.4, .96], .018], [[.26, 2.34, .68], [.44, 2.46, .76], .015], [[.13, 2.0, .86], [.04, 2.2, 1.0], .016]])
+      mb.stick(sg * a[0], a[1], a[2], sg * b[0], b[1], b[2], r, 5);
+  }
+  mb.setT(0, 1.2, -.72, 0, 0, 0, 1); mb.c(.93, .9, .86); mb.sphere(.08, 4, 6);
+  for (const [lx, lz] of [[-.17, .42], [.17, .42], [-.17, -.45], [.17, -.45]]) {
+    const n0 = mb.n; mb.c(br[0], br[1], br[2]); mb.setT(lx, 0, lz, 0, 0, 0, 1); mb.cyl(.42, 1.0, .075, 7); mb.cyl(.08, .45, .05, 7); mb.c(.1, .08, .06); mb.cyl(0, .08, .058, 7);
+    mb.mark(n0, 14, lz, 1.0);
+  }
+  mb.setT(0, 1.08, .45, 0, 0, 0, 1); mb.c(.72, .08, .08, MAT.DIFFUSE); mb.torus(.33, .035, 20, 5);
+  mb.setT(0, 0, 0, 0, 0, 0, 1); mb.box(-.33, 1.3, -.08, .33, 1.37, .08);
+  mb.setT(0, .78, .62, 0, 0, 0, 1); mb.c(.95, .75, .3, MAT.METAL); mb.sphere(.06, 5, 8);
+  return mb;
+}
+function buildSleigh() {
+  const mb = new MB(40000), red = [.62, .06, .05], gold = [.95, .72, .3];
+  mb.c(gold[0], gold[1], gold[2], MAT.METAL);
+  for (const x of [-.62, .62]) {
+    mb.setT(x, .06, 0, Math.PI / 2, 0, 0, 1); mb.cyl(-1.25, 1.05, .04, 6);
+    mb.setT(x, .36, 1.05, 0, -Math.PI / 2, 0, 1); mb.torus(.3, .04, 14, 5, -Math.PI / 2, Math.PI * .85);
+    for (const z of [-.8, .55]) { mb.setT(x, .06, z, 0, 0, 0, 1); mb.cyl(0, .26, .03, 5); }
+  }
+  mb.setT(0, 0, 0, 0, 0, 0, 1); mb.c(red[0], red[1], red[2], MAT.PLANK);
+  mb.box(-.6, .3, -1.15, .6, .42, .9);
+  mb.box(-.62, .3, -1.15, -.54, .9, .9); mb.box(.54, .3, -1.15, .62, .9, .9);
+  mb.box(-.62, .3, -1.32, .62, 1.45, -1.12);
+  mb.box(-.62, .3, .84, .62, .72, .96);
+  mb.c(gold[0], gold[1], gold[2], MAT.METAL);
+  for (const x of [-.64, .64]) { mb.setT(x, .62, .86, 0, -Math.PI / 2, 0, 1); mb.torus(.2, .035, 14, 5, -Math.PI / 2, Math.PI * 1.25); mb.setT(x, 1.15, -1.2, 0, -Math.PI / 2, 0, 1); mb.torus(.16, .03, 12, 5, 0, Math.PI * 1.4); }
+  mb.setT(0, 0, 0, 0, 0, 0, 1); mb.box(-.65, .88, -1.15, -.52, .94, .9); mb.box(.52, .88, -1.15, .65, .94, .9); mb.box(-.65, 1.42, -1.34, .65, 1.5, -1.1); mb.box(-.65, .7, .82, .65, .76, .98);
+  mb.c(.06, .25, .13, MAT.DIFFUSE); mb.box(-.52, .42, -1.1, .52, .62, -.5);
+  // 聖誕老人
+  mb.c(.75, .08, .08); mb.setT(0, .98, -.8, 0, 0, 0, 1); mb.ellip(.34, .38, .3, 7, 12);
+  mb.c(.1, .08, .07); mb.setT(0, .9, -.8, Math.PI / 2, 0, 0, 1); mb.torus(.32, .04, 16, 4);
+  mb.c(.96, .78, .65); mb.setT(0, 1.48, -.76, 0, 0, 0, 1); mb.sphere(.16, 7, 10);
+  mb.c(.97, .97, .97); mb.setT(0, 1.38, -.64, .2, 0, 0, 1); mb.ellip(.16, .17, .1, 6, 10);
+  mb.c(.75, .08, .08); mb.setT(0, 1.58, -.78, -.35, 0, 0, 1); mb.cone(0, .4, .15, 10, 0, 0);
+  mb.c(.97, .97, .97); mb.setT(0, 1.6, -.78, Math.PI / 2, 0, 0, 1); mb.torus(.15, .04, 14, 4); mb.setT(0, 1.93, -.92, 0, 0, 0, 1); mb.sphere(.06, 4, 6);
+  mb.c(.75, .08, .08); for (const sg of [-1, 1]) { mb.stick(sg * .3, 1.18, -.75, sg * .42, 1.0, -.4, .08, 6); mb.c(.1, .08, .07); mb.setT(sg * .42, 1.0, -.38, 0, 0, 0, 1); mb.sphere(.07, 4, 6); mb.c(.75, .08, .08); }
+  // 禮物袋與禮物
+  mb.c(.5, .36, .22); mb.setT(.1, .85, .32, 0, 0, 0, 1); mb.ellip(.36, .42, .34, 6, 10); mb.setT(.1, 1.22, .32, 0, 0, 0, 1); mb.cone(0, .22, .14, 8, .1, 0);
+  const gift = (x, y, z, sz, c1, c2) => { mb.setT(x, y, z, 0, .4, 0, 1); mb.c(c1[0], c1[1], c1[2], MAT.DIFFUSE); mb.box(-sz / 2, 0, -sz / 2, sz / 2, sz, sz / 2); mb.c(c2[0], c2[1], c2[2], MAT.METAL); mb.box(-sz / 2 - .005, 0, -.03, sz / 2 + .005, sz + .005, .03); mb.box(-.03, 0, -sz / 2 - .005, .03, sz + .005, sz / 2 + .005); };
+  gift(-.34, .42, .5, .3, [.08, .4, .22], gold); gift(.32, .42, .66, .24, [.2, .35, .7], [.95, .95, .95]); gift(-.22, .72, .2, .22, [.85, .45, .6], gold);
+  return mb;
 }
 
 /* ================= 場景資料 ================= */
@@ -2747,6 +2820,7 @@ function buildStatic() {
   decorate(-14, 11, 6.5, 0, false, false);
   decorate(-9, -17, 7.5, 0, false, false);
   // 許願樹的光（依點亮比例調整）
+  SLEIGH_PL = POINT_LIGHTS.length; POINT_LIGHTS.push([0, -200, 0, 0, 1, .82, .5]);
   WISH_PL = POINT_LIGHTS.length; POINT_LIGHTS.push([WT[0], WT[1] + 3.5, WT[2], .3, 1, .7, .55]);
   // 點亮順序（固定亂數，讓燈分散在整棵樹）
   wishOrder = wishLights.map((_, i) => i);
@@ -2782,13 +2856,16 @@ vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 const LIT_VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in float aM; layout(location=4) in vec2 aUV;
 layout(location=5) in vec4 aI; layout(location=6) in vec4 aI2;
-uniform mat4 uVP; uniform float uTime;
+uniform mat4 uVP; uniform float uTime; uniform mat4 uModel; uniform float uGait; uniform float uLegAmp;
 out vec3 vP; out vec3 vN; out vec3 vC; out float vM; out vec2 vUV; out vec3 vLP;
 void main(){
+  vec3 lp=aP;
+  if(aM>13.5&&aM<14.5){ float ph=(aUV.x>0.?0.:1.7)+(aP.x>0.?.5:0.); float ang=sin(uGait+ph)*uLegAmp; vec2 q=lp.yz-vec2(aUV.y,aUV.x); float c2=cos(ang),s2=sin(ang); lp.yz=vec2(c2*q.x-s2*q.y,s2*q.x+c2*q.y)+vec2(aUV.y,aUV.x); }
   float c=cos(aI2.x), s=sin(aI2.x);
-  vec3 p=aP*aI.w; p=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+aI.xyz;
+  vec3 p=lp*aI.w; p=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+aI.xyz;
   vec3 n=vec3(c*aN.x+s*aN.z,aN.y,-s*aN.x+c*aN.z);
   if(aM>5.5&&aM<6.5&&aI.w>1.5){ p.x+=sin(uTime*.6+aI.x*.37)*aP.y*aP.y*.12; }
+  p=(uModel*vec4(p,1.)).xyz; n=normalize(mat3(uModel)*n);
   vP=p; vN=n; vC=aM>6.5&&aM<7.5?aC:aC*(1.+aI2.y); vM=aM; vUV=aUV; vLP=(aM>5.5&&aM<6.5)?aP*aI.w:aP;
   gl_Position=uVP*vec4(p,1.);
 }`;
@@ -2796,7 +2873,7 @@ const LIT_FS = `#version 300 es
 precision highp float;
 in vec3 vP; in vec3 vN; in vec3 vC; in float vM; in vec2 vUV; in vec3 vLP;
 uniform vec3 uCam; uniform float uTime; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform vec3 uSky; uniform vec3 uGnd;
-uniform vec4 uPL[10]; uniform vec3 uPC[10]; uniform int uPN; uniform vec3 uFogC; uniform float uFogD; uniform float uExpo;
+uniform vec4 uPL[10]; uniform vec3 uPC[10]; uniform int uPN; uniform vec4 uTrack; uniform vec3 uFogC; uniform float uFogD; uniform float uExpo;
 out vec4 o;
 ${NOISE}
 vec3 skyAt(vec3 d){ vec3 c=mix(vec3(.026,.04,.078),vec3(.003,.005,.015),clamp(d.y,0.,1.)); c+=vec3(.8,.85,1.)*pow(max(dot(d,uMoonDir),0.),300.)*3.; return c; }
@@ -2835,6 +2912,7 @@ void main(){
     vec3 pp=m==0?vec3(vP.x,0.,vP.z):vLP*3.;
     N=normalize(N+vec3(vn(vP.xz*1.7)-.5,0.,vn(vP.zx*1.9+7.)-.5)*(m==0?.35:.2));
     alb=vec3(.86,.9,.97); sss=1.; spAmt=.12; spPow=24.; glint=1.;
+    if(m==0&&uTrack.w>0.&&vP.x>uTrack.x&&vP.x<uTrack.y){ float dz=vP.z-uTrack.z; float g=max(smoothstep(.1,.0,abs(abs(dz)-.62)),smoothstep(.07,.0,abs(fract(vP.x*1.6)-.5)-.38)*step(abs(dz),.75)*.5)*uTrack.w; alb*=1.-g*.4; N=normalize(N+vec3(0.,0.,sign(dz)*g*.5)); }
     if(m==0&&vP.z>3.4&&vP.z<42.){ float px=1.6*sin(vP.z*.09); float k=floor(vP.z/.75); float off=mod(k,2.)<1.?-.17:.17;
       vec2 lp=vec2(vP.x-px-off,(fract(vP.z/.75)-.5)*.75); float e=length(lp*vec2(1./.09,1./.15)); if(e<1.){ alb*=.72; N=normalize(N+vec3(-lp.x*3.,0.,-lp.y*2.)); } }
   } else if(m==2){
@@ -2948,7 +3026,7 @@ in vec2 vQ; in vec3 vCol; in float vFog; out vec4 o;
 void main(){ float d2=dot(vQ,vQ); if(d2>1.) discard; float a=exp(-d2*18.)*2.+exp(-d2*3.5)*.3; o=vec4(vCol*a*vFog,1.); }`;
 const PART_VS = `#version 300 es
 layout(location=0) in vec2 aQ; layout(location=1) in vec4 aB; layout(location=2) in vec4 aR;
-uniform mat4 uVP; uniform vec3 uCamR; uniform vec3 uCamU; uniform vec3 uCam; uniform float uTime; uniform vec3 uWind; uniform vec3 uSmoke;
+uniform mat4 uVP; uniform vec3 uCamR; uniform vec3 uCamU; uniform vec3 uCam; uniform float uTime; uniform vec3 uWind; uniform vec3 uSmoke; uniform vec4 uSleigh;
 out vec2 vQ; out vec4 vCol;
 void main(){
   vec3 p; float size; vec4 col;
@@ -2957,7 +3035,8 @@ void main(){
     p=aB.xyz+vec3(uWind.x*uTime*(.7+aR.y*.6)+sin(uTime*.5+aR.x*6.)*.7,-uTime*(.55+aR.y*.9),uWind.z*uTime*(.7+aR.y*.6)+cos(uTime*.4+aR.x*5.)*.7);
     p=mod(p-uCam+box*.5,box)-box*.5+uCam;
     float dist=length(p-uCam); size=aB.w; float a=aR.w*smoothstep(.4,1.4,dist)*smoothstep(30.,14.,dist);
-    col=vec4(vec3(.78,.84,.95),a);
+    float sd=length(p-uSleigh.xyz); float lit=uSleigh.w*exp(-sd*sd/110.);
+    col=vec4(vec3(.78,.84,.95)+vec3(1.4,1.05,.55)*lit,min(1.,a+lit*.7));
   } else {
     float life=fract(uTime*.055+aR.x);
     p=uSmoke+vec3(life*4.+sin(life*6.+aR.x*9.)*.5,life*10.,sin(life*5.+aR.x*4.)*.6);
@@ -2984,13 +3063,18 @@ function prepareCPU() {
   for (let i = 0; i < NS; i++) CPU.part.set([(rnd() - .5) * 56, (rnd() - .5) * 34, (rnd() - .5) * 56, .025 + rnd() * .05, rnd(), rnd(), 0, .5 + rnd() * .5], i * 8);
   for (let i = 0; i < NSM; i++) CPU.part.set([0, 0, 0, 1, i / NSM, rnd(), 1, 1], (NS + i) * 8);
   CPU.fx = new Float32Array(FX_MAX * 12);
+  const dm = buildDeer(); CPU.deer = dm.a.subarray(0, dm.n * 12); CPU.deerN = dm.n;
+  const sm = buildSleigh(); CPU.sleigh = sm.a.subarray(0, sm.n * 12); CPU.sleighN = sm.n;
+  CPU.sfx = new Float32Array(SFX_MAX * 12);
   // 點光源 uniform 陣列
-  const pri = [0, 1, 4, WISH_PL]; POINT_LIGHTS.forEach((_, i) => { if (!pri.includes(i)) pri.push(i); });
-  const ordered = pri.map((i) => POINT_LIGHTS[i]); WISH_PL = pri.indexOf(WISH_PL);
-  CPU.pl = new Float32Array(10 * 4); CPU.pc = new Float32Array(10 * 3); CPU.pn = Math.min(LITE ? 4 : 10, ordered.length);
+  const pri = [0, 1, 4, WISH_PL, SLEIGH_PL]; POINT_LIGHTS.forEach((_, i) => { if (!pri.includes(i)) pri.push(i); });
+  const ordered = pri.map((i) => POINT_LIGHTS[i]); WISH_PL = pri.indexOf(WISH_PL); SLEIGH_PL = pri.indexOf(SLEIGH_PL);
+  CPU.pl = new Float32Array(10 * 4); CPU.pc = new Float32Array(10 * 3); CPU.pn = Math.min(LITE ? 5 : 10, ordered.length);
   ordered.slice(0, 10).forEach((p, i) => { CPU.pl.set(p.slice(0, 4), i * 4); CPU.pc.set(p.slice(4, 7), i * 3); });
 }
 const FX_MAX = 140;
+const SFX_MAX = LITE ? 170 : 280;
+let SLEIGH_PL = 0;
 
 function compile(vs, fs) {
   const defs = LITE ? "#define LITE 1\n#define OCT 3\n#define AUR 2\n" : "#define OCT 4\n#define AUR 3\n";
@@ -3019,6 +3103,9 @@ function initGL() {
   [R.vGlow, R.bGlow] = instVAO(CPU.glow, gl.DYNAMIC_DRAW, 3);
   [R.vPart] = instVAO(CPU.part, gl.STATIC_DRAW, 2);
   [R.vFx, R.bFx] = instVAO(CPU.fx, gl.DYNAMIC_DRAW, 3);
+  [R.vSfx, R.bSfx] = instVAO(CPU.sfx, gl.DYNAMIC_DRAW, 3);
+  R.vDeer = gl.createVertexArray(); gl.bindVertexArray(R.vDeer); buf(CPU.deer); meshAttrs(); gl.disableVertexAttribArray(5); gl.disableVertexAttribArray(6);
+  R.vSleigh = gl.createVertexArray(); gl.bindVertexArray(R.vSleigh); buf(CPU.sleigh); meshAttrs(); gl.disableVertexAttribArray(5); gl.disableVertexAttribArray(6);
   gl.bindVertexArray(null);
   glowDirty = true;
 }
@@ -3049,7 +3136,8 @@ const TREEVIEW = [WT[0] - 4, 3.2, WT[2] + 14, WT[0], 6.2, WT[2]];
 let override = 0, overrideTarget = 0;
 const POI = [
   [0, 2.5, 0, "聖誕小木屋 Christmas Cabin"], [-2.3, 1.5, 3.1, "溫暖壁爐 Warm Hearth"], [13.5, 6, 6.5, "許願樹 Wishing Tree"],
-  [6.5, 1.5, 11, "雪人 Snowman"], [-14, 4, 11, "聖誕樹 Christmas Tree"], [-20, 18, -120, "北極光 Aurora"], [2.6, 6.5, -1.2, "石砌煙囪 Chimney"]
+  [6.5, 1.5, 11, "雪人 Snowman"], [-14, 4, 11, "聖誕樹 Christmas Tree"], [-20, 18, -120, "北極光 Aurora"], [2.6, 6.5, -1.2, "石砌煙囪 Chimney"],
+  [0, -999, 0, "飛天雪橇 Flying Sleigh"]
 ];
 
 /* ================= 流星點燈特效 ================= */
@@ -3082,6 +3170,79 @@ function updateFx(dt) {
   return true;
 }
 
+
+/* ================= 麋鹿雪橇表演 ================= */
+const SL = { active: false, t: 0, next: 25, trackX1: -70, trackA: 0, show: 0, tx: 0, ty: 0, tz: 0, clock: 0 };
+const DEER = [[.66, 0], [.47, -.55], [.47, .55], [.29, -.55], [.29, .55]];   // 領先秒數, 左右位置
+const M_ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+const M_SL = new Float32Array(16), M_DEER = [new Float32Array(16), new Float32Array(16), new Float32Array(16), new Float32Array(16), new Float32Array(16)];
+const slA = new Float32Array(3), slB = new Float32Array(3), slQ = new Float32Array(3);
+const spd = new Float32Array(SFX_MAX * 8); let spHead = 2;
+function slPath(t, o) {
+  if (t < 8) { const x = -70 + 10 * t; o[0] = x; o[2] = 14; o[1] = ground(x, 14); return; }
+  const s = t - 8, ex = Math.max(0, s - 12), th = 1.06 - .9 * s, r = 10.3 + 2 * s + ex * ex * 3;
+  o[0] = 5 + Math.cos(th) * r; o[2] = 5 + Math.sin(th) * r;
+  o[1] = .25 * s * s + ex * ex * .8 + ground(o[0], o[2]) * Math.max(0, 1 - s / 3);
+}
+function poseAt(t, lat, bob, M) {
+  slPath(t - .05, slQ); slPath(t, slA); slPath(t + .05, slB);
+  let fx = slB[0] - slA[0], fy = slB[1] - slA[1], fz = slB[2] - slA[2]; let l = Math.hypot(fx, fy, fz) || 1; fx /= l; fy /= l; fz /= l;
+  let rx = fz, rz = -fx; l = Math.hypot(rx, rz) || 1; rx /= l; rz /= l; const ry = 0;
+  const ux = fy * rz - fz * ry, uy = fz * rx - fx * rz, uz = fx * ry - fy * rx;
+  const ax = slB[0] - 2 * slA[0] + slQ[0], az = slB[2] - 2 * slA[2] + slQ[2];
+  const roll = Math.max(-.5, Math.min(.5, (ax * rx + az * rz) * 16));
+  const c = Math.cos(roll), s = Math.sin(roll);
+  const ux2 = ux * c + rx * s, uy2 = uy * c + ry * s, uz2 = uz * c + rz * s, rx2 = rx * c - ux * s, ry2 = ry * c - uy * s, rz2 = rz * c - uz * s;
+  M[0] = rx2; M[1] = ry2; M[2] = rz2; M[3] = 0; M[4] = ux2; M[5] = uy2; M[6] = uz2; M[7] = 0; M[8] = fx; M[9] = fy; M[10] = fz; M[11] = 0;
+  M[12] = slA[0] + rx2 * lat + ux2 * bob; M[13] = slA[1] + ry2 * lat + uy2 * bob; M[14] = slA[2] + rz2 * lat + uz2 * bob; M[15] = 1;
+}
+function emit(x, y, z, vx, vy, vz, life, kind) { const o = spHead * 8; spd[o] = x; spd[o + 1] = y; spd[o + 2] = z; spd[o + 3] = vx; spd[o + 4] = vy; spd[o + 5] = vz; spd[o + 6] = life; spd[o + 7] = kind; spHead++; if (spHead >= SFX_MAX) spHead = 2; }
+let slAlive = false;
+function updateSleigh(dt, time) {
+  SL.clock = time;
+  if (SL.trackA > 0 && !SL.active) SL.trackA = Math.max(0, SL.trackA - dt / 45);
+  if (SL.active) {
+    SL.t += dt; const t = SL.t;
+    if (t > 31) { SL.active = false; SL.next = time + 150; }
+    poseAt(t, 0, 0, M_SL);
+    const onGround = t < 8;
+    for (let i = 0; i < 5; i++) { const ti = t + DEER[i][0], g = ti < 8.4; poseAt(ti, DEER[i][1], g ? Math.abs(Math.sin(time * 11 + i * .9)) * .13 : 0, M_DEER[i]); }
+    if (onGround) { SL.trackX1 = M_SL[12]; SL.trackA = 1; }
+    const n = LITE ? 1 : 2;
+    for (let i = 0; i < 5; i++) {
+      const M = M_DEER[i], dt2 = t + DEER[i][0];
+      for (let k = 0; k < n; k++) {
+        const px = M[12] - M[8] * .4 + (Math.random() - .5) * .4, py = M[13] + .1, pz = M[14] - M[10] * .4 + (Math.random() - .5) * .4;
+        if (dt2 < 8.2) { if (Math.random() < .6) emit(px, py, pz, (Math.random() - .5) * 1.2, .8 + Math.random() * 1.2, (Math.random() - .5) * 1.2, .9, 0); }
+        else if (Math.random() < .35) emit(px, py, pz, (Math.random() - .5) * .5, -.3 - Math.random() * .6, (Math.random() - .5) * .5, 2.2, Math.random() < .55 ? 1 : 2);
+      }
+    }
+    if (!onGround) for (let k = 0; k < n + 1; k++) emit(M_SL[12] - M_SL[8] * 1.3 + (Math.random() - .5) * .8, M_SL[13] + .4 + Math.random() * .5, M_SL[14] - M_SL[10] * 1.3 + (Math.random() - .5) * .8, (Math.random() - .5) * .6, -.4 - Math.random() * .8, (Math.random() - .5) * .6, 2.8, Math.random() < .6 ? 1 : 2);
+    else for (let k = 0; k < n; k++) emit(M_SL[12] + (Math.random() - .5) * 1.4, M_SL[13] + .05, M_SL[14] - M_SL[10] * 1.2, (Math.random() - .5), .6 + Math.random(), (Math.random() - .5), .8, 0);
+    const pl = SLEIGH_PL * 4; CPU.pl[pl] = M_SL[12]; CPU.pl[pl + 1] = M_SL[13] + 1; CPU.pl[pl + 2] = M_SL[14]; CPU.pl[pl + 3] = t > 7 ? 3.2 : 0;
+  } else CPU.pl[SLEIGH_PL * 4 + 3] = 0;
+  // 粒子
+  const F = CPU.sfx; let any = SL.active;
+  for (let i = 2; i < SFX_MAX; i++) {
+    const s = i * 8, o = i * 12; let life = spd[s + 6];
+    if (life <= 0) { F[o + 3] = 0; F[o + 8] = 0; continue; }
+    any = true; life -= dt; spd[s + 6] = life;
+    const kind = spd[s + 7];
+    spd[s + 4] -= (kind === 0 ? 2.2 : .25) * dt; spd[s] += spd[s + 3] * dt; spd[s + 1] += spd[s + 4] * dt; spd[s + 2] += spd[s + 5] * dt;
+    F[o] = spd[s]; F[o + 1] = spd[s + 1]; F[o + 2] = spd[s + 2]; F[o + 8] = life > 0 ? 1 : 0; F[o + 9] = 0; F[o + 7] = i;
+    if (kind === 0) { F[o + 3] = .28 + (1 - life) * .5; F[o + 4] = .2; F[o + 5] = .22; F[o + 6] = .26; F[o + 10] = 0; }
+    else { const k = Math.min(1, life / 1.2); F[o + 3] = .16 * k + .04; if (kind === 1) { F[o + 4] = 1; F[o + 5] = .78; F[o + 6] = .38; } else { F[o + 4] = .85; F[o + 5] = .9; F[o + 6] = 1; } F[o + 10] = 7; }
+  }
+  // 領頭麋鹿的紅鼻子、雪橇光暈
+  if (SL.active) {
+    const M = M_DEER[0]; F[0] = M[12] + M[4] * 1.6 + M[8] * 1.33; F[1] = M[13] + M[5] * 1.6 + M[9] * 1.33; F[2] = M[14] + M[6] * 1.6 + M[10] * 1.33; F[3] = .55; F[4] = 1.4; F[5] = .12; F[6] = .08; F[7] = 0; F[8] = 1; F[10] = 4;
+    const fly = SL.t > 7.5 ? Math.min(1, (SL.t - 7.5) / 2) : 0;
+    F[12] = M_SL[12]; F[13] = M_SL[13] + 1; F[14] = M_SL[14]; F[15] = 7 * fly + .01; F[16] = .32 * fly; F[17] = .25 * fly; F[18] = .12 * fly; F[20] = fly > 0 ? 1 : 0; F[22] = 1.5;
+  } else { F[3] = 0; F[8] = 0; F[15] = 0; F[20] = 0; }
+  slAlive = any;
+  return any;
+}
+
 /* ================= 許願樹燈的狀態 ================= */
 let litShown = 0, glowDirty = false;
 function setLightOn(glowIndex, on) { CPU.glow[glowIndex * 12 + 8] = on ? 1 : 0; glowDirty = true; }
@@ -3102,6 +3263,7 @@ function applyLit(n, animate, names) {
 const VP = new Float32Array(16), V = new Float32Array(16), P = new Float32Array(16), IVP = new Float32Array(16);
 const moon = (() => { const d = [-.45, .5, -.74]; const l = Math.hypot(...d); return new Float32Array([d[0] / l, d[1] / l, d[2] / l]); })();
 const camR = new Float32Array(3), camU = new Float32Array(3), wind = new Float32Array([1.2, 0, .5]), smoke = new Float32Array([2.6, 7.9, -1.2]);
+SL.next = /sleigh/.test(location.hash) ? 2 : SL.next;
 let running = false, last = 0, tourClock = +((location.hash.match(/t=(\d+)/) || [0, 0])[1]), scale = LITE ? .7 : .75, frameAcc = 0, frameN = 0, nextEvent = 0, started = 0;
 let focal = 1;
 
@@ -3122,11 +3284,20 @@ function frame(now) {
   if (frameN >= 90) { const avg = frameAcc / frameN; frameAcc = 0; frameN = 0;
     if (avg > (LITE ? .038 : .026) && scale > (LITE ? .35 : .45)) { scale = Math.max(LITE ? .35 : .45, scale - .1); resize(); } else if (avg < (LITE ? .025 : .015) && scale < 1) { scale = Math.min(1, scale + .05); resize(); } }
   // 有新燈：鏡頭轉向許願樹，流星飛過去點燈
-  if (!fxState.active && queue.length && now > nextEvent) { const [gi, nm] = queue.shift(); launchStar(gi); overrideTarget = 1; nextEvent = now + 3800; if (nm) showToast(nm); }
+  if (!SL.active && !fxState.active && !queue.length && time > SL.next) { SL.active = true; SL.t = +((location.hash.match(/st=(\d+)/) || [0, 0])[1]); }
+  if (!SL.active && !fxState.active && queue.length && now > nextEvent) { const [gi, nm] = queue.shift(); launchStar(gi); overrideTarget = 1; nextEvent = now + 3800; if (nm) showToast(nm); }
   if (!fxState.active && !queue.length) overrideTarget = 0;
   override += (overrideTarget - override) * Math.min(1, dt * .9);
   tourClock += dt * (1 - override * .9);
   tourAt(tourClock, cam);
+  SL.show += ((SL.active ? 1 : 0) - SL.show) * Math.min(1, dt * .8);
+  if (SL.show > .001) {
+    if (SL.active) { const k = Math.min(1, dt * 2.5); SL.tx += (M_SL[12] - SL.tx) * k; SL.ty += (M_SL[13] + .8 - SL.ty) * k; SL.tz += (M_SL[14] - SL.tz) * k; }
+    const v = smooth(6, 18, SL.t), w = SL.show;
+    const runX = Math.min(SL.tx, 10) + 7, rx = runX + (30 - runX) * v, ry = 2.6 + 13 * v, rz = 24 + 22 * v;
+    cam[0] += (rx - cam[0]) * w; cam[1] += (ry - cam[1]) * w; cam[2] += (rz - cam[2]) * w;
+    cam[3] += (SL.tx - cam[3]) * w; cam[4] += (SL.ty - cam[4]) * w; cam[5] += (SL.tz - cam[5]) * w;
+  }
   if (override > .001) for (let k = 0; k < 6; k++) cam[k] += (TREEVIEW[k] - cam[k]) * override;
   const ex = cam[0], ey = Math.max(cam[1], ground(cam[0], cam[2]) + 1.2), ez = cam[2];
   lookAt(V, ex, ey, ez, cam[3], cam[4], cam[5]);
@@ -3135,8 +3306,10 @@ function frame(now) {
   focal = canvas.height / (2 * Math.tan(fov / 2));
   camR[0] = V[0]; camR[1] = V[4]; camR[2] = V[8]; camU[0] = V[1]; camU[1] = V[5]; camU[2] = V[9];
   const fxOn = updateFx(dt);
+  const sfxOn = updateSleigh(dt, time);
   if (glowDirty) { gl.bindBuffer(gl.ARRAY_BUFFER, R.bGlow); gl.bufferSubData(gl.ARRAY_BUFFER, 0, CPU.glow); glowDirty = false; }
   if (fxOn) { gl.bindBuffer(gl.ARRAY_BUFFER, R.bFx); gl.bufferSubData(gl.ARRAY_BUFFER, 0, CPU.fx); }
+  if (sfxOn) { gl.bindBuffer(gl.ARRAY_BUFFER, R.bSfx); gl.bufferSubData(gl.ARRAY_BUFFER, 0, CPU.sfx); }
 
   gl.viewport(0, 0, canvas.width, canvas.height);
   gl.clearColor(.02, .03, .06, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -3151,12 +3324,18 @@ function frame(now) {
   gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform1f(u.uTime, time); gl.uniform3f(u.uCam, ex, ey, ez); gl.uniform3fv(u.uMoonDir, moon);
   gl.uniform3f(u.uMoonCol, .2, .25, .42); gl.uniform3f(u.uSky, .028, .04, .085); gl.uniform3f(u.uGnd, .01, .013, .022);
   gl.uniform4fv(u.uPL, CPU.pl); gl.uniform3fv(u.uPC, CPU.pc); gl.uniform1i(u.uPN, CPU.pn); gl.uniform3f(u.uFogC, .022, .034, .065); gl.uniform1f(u.uFogD, .0011); gl.uniform1f(u.uExpo, expo);
+  gl.uniformMatrix4fv(u.uModel, false, M_ID); gl.uniform1f(u.uLegAmp, 0); gl.uniform4f(u.uTrack, -70.5, SL.trackX1, 14, SL.trackA);
   gl.bindVertexArray(R.vStatic); gl.vertexAttrib4f(5, 0, 0, 0, 1); gl.vertexAttrib4f(6, 0, 0, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, CPU.staticN);
   gl.bindVertexArray(R.vTree); gl.drawArraysInstanced(gl.TRIANGLES, 0, CPU.treeN, CPU.treeCount);
+  if (SL.active) {
+    gl.uniformMatrix4fv(u.uModel, false, M_SL); gl.bindVertexArray(R.vSleigh); gl.drawArrays(gl.TRIANGLES, 0, CPU.sleighN);
+    gl.bindVertexArray(R.vDeer);
+    for (let i = 0; i < 5; i++) { const g = SL.t + DEER[i][0] < 8.4; gl.uniformMatrix4fv(u.uModel, false, M_DEER[i]); gl.uniform1f(u.uGait, time * (g ? 11 : 6.5) + i * .9); gl.uniform1f(u.uLegAmp, g ? .55 : .38); gl.drawArrays(gl.TRIANGLES, 0, CPU.deerN); }
+  }
   // 半透明：煙與雪
   gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const Pp = R.part; gl.useProgram(Pp.p);
-  gl.uniformMatrix4fv(Pp.u.uVP, false, VP); gl.uniform3fv(Pp.u.uCamR, camR); gl.uniform3fv(Pp.u.uCamU, camU); gl.uniform3f(Pp.u.uCam, ex, ey, ez); gl.uniform1f(Pp.u.uTime, time); gl.uniform3fv(Pp.u.uWind, wind); gl.uniform3fv(Pp.u.uSmoke, smoke);
+  gl.uniformMatrix4fv(Pp.u.uVP, false, VP); gl.uniform3fv(Pp.u.uCamR, camR); gl.uniform3fv(Pp.u.uCamU, camU); gl.uniform3f(Pp.u.uCam, ex, ey, ez); gl.uniform1f(Pp.u.uTime, time); gl.uniform3fv(Pp.u.uWind, wind); gl.uniform3fv(Pp.u.uSmoke, smoke); gl.uniform4f(Pp.u.uSleigh, M_SL[12], M_SL[13] + 1, M_SL[14], SL.active && SL.t > 7.5 ? 1 : 0);
   gl.bindVertexArray(R.vPart); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, CPU.partCount);
   // 發光：燈、星星、流星
   gl.blendFunc(gl.ONE, gl.ONE);
@@ -3164,10 +3343,11 @@ function frame(now) {
   gl.uniformMatrix4fv(G.u.uVP, false, VP); gl.uniform3fv(G.u.uCamR, camR); gl.uniform3fv(G.u.uCamU, camU); gl.uniform3f(G.u.uCam, ex, ey, ez); gl.uniform1f(G.u.uTime, time); gl.uniform1f(G.u.uFocal, focal);
   gl.bindVertexArray(R.vGlow); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, CPU.glowCount);
   if (fxOn) { gl.bindVertexArray(R.vFx); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, FX_MAX); }
+  if (sfxOn) { gl.bindVertexArray(R.vSfx); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, SFX_MAX); }
   gl.depthMask(true); gl.disable(gl.BLEND);
   // 畫面焦點名稱（只記錄索引，文字由 HUD 計時器更新）
   let best = 1e9, bi = 0; for (let i = 0; i < POI.length; i++) { const dx = POI[i][0] - cam[3], dy = POI[i][1] - cam[4], dz = POI[i][2] - cam[5], d = dx * dx + dy * dy + dz * dz; if (d < best) { best = d; bi = i; } }
-  focusIndex = bi;
+  focusIndex = SL.show > .5 ? POI.length - 1 : bi;
 }
 let focusIndex = 0;
 
@@ -3179,6 +3359,7 @@ function hudTick() {
   $("#cd").textContent = ms > 0 ? `${Math.floor(ms / 86400000)} 天 ${String(Math.floor(ms / 3600000) % 24).padStart(2, "0")}:${String(Math.floor(ms / 60000) % 60).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}` : (now.getMonth() === 11 && now.getDate() <= 25 ? "平安夜快樂！Merry Christmas" : "明年平安夜見！");
   const t = now.getTime() / 60000; $("#wx").textContent = `氣溫 ${(-6 + Math.sin(t / 37) * 1.5).toFixed(1)}°C　風速 ${(2.4 + Math.sin(t / 7) * .8).toFixed(1)} m/s`;
   $("#focus").textContent = POI[focusIndex][3];
+  $("#sleighSt").textContent = "雪橇：" + (!SL.active ? "在小木屋旁休息 Resting" : SL.t < 8 ? "雪地奔馳中 Running on Snow" : "夜空飛行中 In Flight");
 }
 function setHud(n, recent) {
   $("#lit").textContent = n; $("#bar").style.width = Math.min(100, n / GOAL * 100) + "%";
@@ -3193,7 +3374,7 @@ function onStats(n, recent) {
   const names = (recent || []).map((r) => `${r.cls} 班 ${r.name}`);
   applyLit(n, !firstLoad, names);
   setHud(n, recent);
-  if (!firstLoad && n >= GOAL && lastN < GOAL && !goalCelebrated) { goalCelebrated = true; setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = "<div>目標達成！<small>全校一起點亮了許願樹</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
+  if (!firstLoad && n >= GOAL && lastN < GOAL && !goalCelebrated) { goalCelebrated = true; SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = "<div>目標達成！<small>全校一起點亮了許願樹</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
   firstLoad = false; lastN = n;
 }
 async function load() {
