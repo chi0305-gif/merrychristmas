@@ -101,6 +101,9 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 const C = window.QUEST_CONFIG || {};
 const GOAL = C.treeGoal || 300;
 const DEMO = /demo/.test(location.hash);
+/* 電視流暢模式：智慧電視自動啟用（網址加 #lite 強制開啟、#hq 強制高畫質） */
+const IS_TV = /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|Android TV|AFT[A-Z]|CrKey|VIDAA|GoogleTV/i.test(navigator.userAgent);
+const LITE = /lite/.test(location.hash) || (IS_TV && !/hq/.test(location.hash));
 const $ = (s) => document.querySelector(s);
 const canvas = $("#gl");
 
@@ -412,7 +415,7 @@ function buildTreeInstances() {
   const list = [];
   const ok = (x, z) => { const r = Math.hypot(x, z); if (r < 13) return false; if (Math.hypot(x - WT[0], z - WT[2]) < 7) return false; if (Math.hypot(x + 14, z - 11) < 5 || Math.hypot(x + 9, z + 17) < 5) return false; if (x > -4 && x < 5 && z > 3 && z < 45) return false; for (let i = 0; i < PATH.length; i += 2) if (Math.hypot(x - PATH[i], z - PATH[i + 1]) < 8) return false; return true; };
   let tries = 0;
-  while (list.length < 330 && tries < 6000) {
+  while (list.length < (LITE ? 180 : 330) && tries < 6000) {
     tries++;
     const ring = rnd() < .35, r = ring ? 140 + rnd() * 160 : 18 + Math.pow(rnd(), .7) * 130, a = rnd() * 6.2832;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -428,7 +431,7 @@ const NOISE = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<OCT;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 `;
 const LIT_VS = `#version 300 es
@@ -561,7 +564,7 @@ void main(){
   if(h2>.994){ vec3 f=fract(g2)-.5; float s=exp(-dot(f,f)*60.); c+=vec3(1.)*s*(h2-.994)*300.*hv*(.7+.3*sin(uTime*2.+h2*50.)); }
   if(y>0.){
     float az=atan(d.x,-d.z); float t=uTime*.035; float cur=0.;
-    for(int i=0;i<3;i++){ float fi=float(i);
+    for(int i=0;i<AUR;i++){ float fi=float(i);
       float base=.1+fi*.045+.05*sin(az*1.4+t*2.+fi*2.);
       float n=fbm(vec2(az*3.5+t*3.+fi*7.,fi*3.+t));
       float dy=y-base; float rib=smoothstep(-.005,.025,dy)*exp(-max(dy,0.)*(5.5+fi*2.));
@@ -629,7 +632,7 @@ function prepareCPU() {
   const tm = treeMesh(); CPU.tree = tm.a.subarray(0, tm.n * 12); CPU.treeN = tm.n;
   CPU.treeInst = buildTreeInstances(); CPU.treeCount = CPU.treeInst.length / 8;
   CPU.glow = new Float32Array(GLOWS.length * 12); GLOWS.forEach((g, i) => CPU.glow.set(g, i * 12)); CPU.glowCount = GLOWS.length;
-  const NS = 1600, NSM = 46; CPU.partCount = NS + NSM; CPU.part = new Float32Array(CPU.partCount * 8);
+  const NS = LITE ? 900 : 1600, NSM = LITE ? 30 : 46; CPU.partCount = NS + NSM; CPU.part = new Float32Array(CPU.partCount * 8);
   for (let i = 0; i < NS; i++) CPU.part.set([(rnd() - .5) * 56, (rnd() - .5) * 34, (rnd() - .5) * 56, .025 + rnd() * .05, rnd(), rnd(), 0, .5 + rnd() * .5], i * 8);
   for (let i = 0; i < NSM; i++) CPU.part.set([0, 0, 0, 1, i / NSM, rnd(), 1, 1], (NS + i) * 8);
   CPU.fx = new Float32Array(FX_MAX * 12);
@@ -640,6 +643,8 @@ function prepareCPU() {
 const FX_MAX = 140;
 
 function compile(vs, fs) {
+  const defs = LITE ? "#define OCT 3\n#define AUR 2\n" : "#define OCT 4\n#define AUR 3\n";
+  vs = vs.replace("#version 300 es\n", "#version 300 es\n" + defs); fs = fs.replace("#version 300 es\n", "#version 300 es\n" + defs);
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
@@ -747,24 +752,25 @@ function applyLit(n, animate, names) {
 const VP = new Float32Array(16), V = new Float32Array(16), P = new Float32Array(16), IVP = new Float32Array(16);
 const moon = (() => { const d = [-.45, .5, -.74]; const l = Math.hypot(...d); return new Float32Array([d[0] / l, d[1] / l, d[2] / l]); })();
 const camR = new Float32Array(3), camU = new Float32Array(3), wind = new Float32Array([1.2, 0, .5]), smoke = new Float32Array([2.6, 7.9, -1.2]);
-let running = false, last = 0, tourClock = +((location.hash.match(/t=(\d+)/) || [0, 0])[1]), scale = .75, frameAcc = 0, frameN = 0, nextEvent = 0, started = 0;
+let running = false, last = 0, tourClock = +((location.hash.match(/t=(\d+)/) || [0, 0])[1]), scale = LITE ? .7 : .75, frameAcc = 0, frameN = 0, nextEvent = 0, started = 0;
 let focal = 1;
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = Math.max(320, Math.round(innerWidth * dpr * scale)), h = Math.max(200, Math.round(innerHeight * dpr * scale));
-  const maxW = 1920; const k = w > maxW ? maxW / w : 1;
+  const maxW = LITE ? 1280 : 1920; const k = w > maxW ? maxW / w : 1;
   canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
 }
 function frame(now) {
   if (!running) return;
   requestAnimationFrame(frame);
+  if (LITE && last && now - last < 30) return;   // 電視：固定約每秒 30 格，節奏更穩定
   const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
   const time = (now - started) / 1000;
   // 動態解析度
   frameAcc += dt; frameN++;
   if (frameN >= 90) { const avg = frameAcc / frameN; frameAcc = 0; frameN = 0;
-    if (avg > .026 && scale > .45) { scale = Math.max(.45, scale - .1); resize(); } else if (avg < .015 && scale < 1) { scale = Math.min(1, scale + .05); resize(); } }
+    if (avg > (LITE ? .038 : .026) && scale > .45) { scale = Math.max(.45, scale - .1); resize(); } else if (avg < (LITE ? .025 : .015) && scale < 1) { scale = Math.min(1, scale + .05); resize(); } }
   // 有新燈：鏡頭轉向許願樹，流星飛過去點燈
   if (!fxState.active && queue.length && now > nextEvent) { const [gi, nm] = queue.shift(); launchStar(gi); overrideTarget = 1; nextEvent = now + 3800; if (nm) showToast(nm); }
   if (!fxState.active && !queue.length) overrideTarget = 0;
@@ -861,7 +867,7 @@ function start() {
   running = true; last = 0; started = performance.now(); requestAnimationFrame(frame);
 }
 function boot() {
-  gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
+  gl = canvas.getContext("webgl2", { antialias: !LITE, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
   if (!gl) {
     fail('這台裝置的瀏覽器不支援 WebGL2，無法顯示 3D 平安夜場景。<br>8 秒後自動切換到 <a href="tree.html">平面版全校聖誕樹</a>。');
     setTimeout(() => { location.href = "tree.html"; }, 8000); return;
@@ -876,6 +882,7 @@ function boot() {
   if (DEMO || !C.sheetUrl) demo(); else { load(); setInterval(load, 20000); }
   hudTick(); setInterval(hudTick, 1000);
   $("#enter").addEventListener("click", start);
+  if (LITE) $("#auto").insertAdjacentHTML("beforebegin", '<div class="auto">已啟用電視流暢模式</div>');
   let left = 5; const auto = setInterval(() => { left--; $("#auto").textContent = left > 0 ? left + " 秒後自動進入" : ""; if (left <= 0) { clearInterval(auto); start(); } }, 1000);
 }
 document.addEventListener("contextmenu", (e) => e.preventDefault());
