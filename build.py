@@ -26,6 +26,10 @@ x3 = (root / "xmas3d.html").read_text(encoding="utf-8")
 for t2, code in ((tag, cfg), ('<script src="vendor/qrcode.js"></script>', qr)):
     assert t2 in x3
     x3 = x3.replace(t2, "<script>\n" + code + "\n</script>")
+import base64
+mp3 = (root / "assets" / "magic-stardust-swell.mp3").read_bytes()
+assert '"assets/magic-stardust-swell.mp3"' in x3
+x3 = x3.replace('"assets/magic-stardust-swell.mp3"', '"data:audio/mpeg;base64,' + base64.b64encode(mp3).decode() + '"')
 for ext in ("html", "txt"):
     (root / "dist" / f"xmas3d.{ext}").write_text(x3, encoding="utf-8")
 print("built xmas3d", len(x3), "chars")
