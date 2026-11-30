@@ -958,7 +958,9 @@ window.QUEST_CONFIG = {
   sheetToken: "swsh-xmas-2026",
 
   // 全校點亮聖誕樹（tree.html）：目標燈數、遊戲網址（螢幕上的 QR Code 會連到這裡）
-  treeGoal: 300,
+  treeGoal: 400,
+  // 加碼挑戰：點滿 treeGoal 後，繼續點亮另外兩棵樹，直到這個數字
+  treeBonusGoal: 690,
   gameUrl: "https://chi0305-gif.github.io/merrychristmas/",
   // 完賽驗證碼用的鹽值（請在活動前改成只有工作人員知道的字串）
   salt: "dede-xmas-2026",
@@ -1732,7 +1734,9 @@ async function showTreeCount() {
   try {
     const d = await (await fetch(C.sheetUrl + "?action=stats&t=" + Date.now(), { cache: "no-store" })).json();
     const el = $("#treeNote");
-    if (el && typeof d.lit === "number") el.innerHTML = `✦ 你點亮了<b>全校聖誕樹</b>的一顆燈！<br>目前全校已點亮 <b>${d.lit}</b> / ${C.treeGoal || 300} 顆`;
+    if (el && typeof d.lit === "number") { const g = C.treeGoal || 300, b = Math.max(g, C.treeBonusGoal || g);
+      el.innerHTML = d.lit < g || b === g ? `✦ 你點亮了<b>全校聖誕樹</b>的一顆燈！<br>目前全校已點亮 <b>${d.lit}</b> / ${g} 顆`
+        : `✦ 你點亮了<b>聖誕森林</b>的一顆燈！<br>加碼挑戰：全校已點亮 <b>${d.lit}</b> / ${b} 顆`; }
   } catch (e) { /* 讀不到就只顯示第一行 */ }
 }
 

@@ -83,7 +83,7 @@ h1 b { color: var(--gold); }
   <div class="treebox"><svg id="tree" viewBox="0 0 1000 1000" role="img" aria-label="全校聖誕樹"></svg></div>
   <div class="panel">
     <div class="eyebrow" id="eventName">SWSH CHRISTMAS</div>
-    <h1>全校一起<br>點亮<b>聖誕樹</b></h1>
+    <h1 id="title">全校一起<br>點亮<b>聖誕樹</b></h1>
     <div class="count"><span class="n" id="lit">0</span><span class="of">/ <span id="goal">300</span> 顆燈</span></div>
     <div class="bar"><i id="bar"></i></div>
     <p class="hint" id="hint">每完成一次「叮叮噹！聖誕閱讀闖關」，就為聖誕樹點亮一顆燈！</p>
@@ -101,7 +101,8 @@ h1 b { color: var(--gold); }
 "use strict";
 const C = window.QUEST_CONFIG;
 const GOAL = C.treeGoal || 300;
-const DEMO = location.hash === "#demo";
+const BONUS = Math.max(GOAL, C.treeBonusGoal || GOAL), BN = BONUS - GOAL;   // 加碼挑戰
+const DEMO = /demo/.test(location.hash);
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const COLORS = ["#FF5A4E", "#FFD36B", "#5FD38D", "#7CC4FF", "#F3B8C8", "#FFFFFF"];
@@ -110,71 +111,79 @@ const COLORS = ["#FF5A4E", "#FFD36B", "#5FD38D", "#7CC4FF", "#F3B8C8", "#FFFFFF"
 let seed = 20261225;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
-/* ---------- 畫樹 ---------- */
+/* ---------- 畫樹：中間一棵大許願樹，兩旁是加碼挑戰的小樹 ---------- */
 const svg = $("#tree");
-const TOP = 120, BOTTOM = 860, CX = 500, HALF = 400;
-const halfAt = (y) => 40 + (HALF - 40) * (y - TOP) / (BOTTOM - TOP);
 function starPath(cx, cy, R, r) { let d = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R; d += (i ? "L" : "M") + (cx + rr * Math.cos(a)).toFixed(1) + " " + (cy + rr * Math.sin(a)).toFixed(1); } return d + "Z"; }
 let body = `<defs><filter id="glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   <linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#145C3F"/><stop offset=".5" stop-color="#1E7A52"/><stop offset="1" stop-color="#0F4A33"/></linearGradient></defs>
-  <ellipse cx="500" cy="935" rx="430" ry="46" fill="#FFFFFF" opacity=".9"/>
-  <rect x="465" y="850" width="70" height="80" rx="6" fill="#7A4126"/>`;
-// 四層樹冠
-[[TOP + 20, 330], [300, 490], [470, 650], [640, BOTTOM]].forEach(([y0, y1], i) => {
-  const h0 = i === 0 ? 0 : halfAt(y0) * 0.55, h1 = halfAt(y1) + 18;
-  body += `<path d="M${CX - h0} ${y0} L${CX + h0} ${y0} L${CX + h1} ${y1} Q${CX} ${y1 + 36} ${CX - h1} ${y1}Z" fill="url(#tg)"/>`;
-  body += `<path d="M${CX - h1} ${y1} Q${CX} ${y1 + 36} ${CX + h1} ${y1}" stroke="#FFFFFF" stroke-width="7" fill="none" opacity=".85" stroke-linecap="round"/>`;
-});
+  <ellipse cx="500" cy="935" rx="490" ry="50" fill="#FFFFFF" opacity=".9"/>`;
+function drawTree(cx, top, bottom, half, n, prefix, starId, starR) {
+  const halfAt = (y) => half * .1 + half * .9 * (y - top) / (bottom - top), H = bottom - top;
+  body += `<rect x="${cx - half * .09}" y="${bottom - 10}" width="${half * .18}" height="${H * .1}" rx="5" fill="#7A4126"/>`;
+  [[top + H * .03, top + H * .28], [top + H * .24, top + H * .5], [top + H * .46, top + H * .74], [top + H * .7, bottom]].forEach(([y0, y1], i) => {
+    const h0 = i === 0 ? 0 : halfAt(y0) * .55, h1 = halfAt(y1) + half * .045, sg = H * .05;
+    body += `<path d="M${cx - h0} ${y0} L${cx + h0} ${y0} L${cx + h1} ${y1} Q${cx} ${y1 + sg} ${cx - h1} ${y1}Z" fill="url(#tg)"/>`;
+    body += `<path d="M${cx - h1} ${y1} Q${cx} ${y1 + sg} ${cx + h1} ${y1}" stroke="#FFFFFF" stroke-width="${Math.max(3, half / 55)}" fill="none" opacity=".85" stroke-linecap="round"/>`;
+  });
+  const pts = [];
+  if (n > 0) {
+    const ROWS = Math.max(5, Math.round(Math.sqrt(n) * .95));
+    const rowYs = Array.from({ length: ROWS }, (_, i) => top + H * .1 + H * .86 * (i / (ROWS - 1)));
+    const widths = rowYs.map((y) => halfAt(y) * 2), tw = widths.reduce((a, b) => a + b, 0);
+    const counts = widths.map((w) => Math.max(1, Math.round(n * w / tw)));
+    let diff = n - counts.reduce((a, b) => a + b, 0);
+    for (let i = ROWS - 1; diff !== 0; i = (i - 1 + ROWS) % ROWS) { if (diff > 0) { counts[i]++; diff--; } else if (counts[i] > 1) { counts[i]--; diff++; } }
+    rowYs.forEach((y, r) => {
+      const k2 = counts[r], h = halfAt(y) * .92, sag = H * (.024 + r * .0016), tilt = (r % 2 ? 1 : -1) * H * .013;
+      body += `<path d="M${cx - h} ${y - tilt} Q${cx} ${y + sag * 2} ${cx + h} ${y + tilt}" stroke="#E9B949" stroke-width="2" fill="none" opacity=".35"/>`;
+      for (let k = 0; k < k2; k++) { const t = k2 === 1 ? .5 : (k + .5) / k2; pts.push([cx - h + 2 * h * t, (1 - t) * (1 - t) * (y - tilt) + 2 * (1 - t) * t * (y + sag * 2) + t * t * (y + tilt)]); }
+    });
+    const r0 = Math.max(4, Math.min(11, half * 6.5 / Math.sqrt(n) / 2.2));
+    body += pts.map(([x, y], i) => `<circle class="light" id="${prefix}${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r0.toFixed(1)}" fill="#2B4A3D" style="--d:${(1.2 + rnd() * 1.8).toFixed(2)}s"/>`).join("");
+  }
+  body += `<path class="topstar" id="${starId}" d="${starPath(cx, top, starR, starR * .41)}" fill="#6B5A2E" stroke="#E9B949" stroke-width="4" stroke-linejoin="round"/>`;
+  return pts.length;
+}
+const N = GOAL;
+const nA = Math.round(BN * .45), nB = BN - nA;
+if (BN > 0) { drawTree(150, 500, 880, 125, nA, "A", "starA", 30); drawTree(850, 470, 880, 135, nB, "B", "starB", 32); }
+drawTree(500, 150, 840, BN > 0 ? 300 : 400, N, "L", "topstar", 54);
 // 禮物
-[[290, 945, 70, "#CC1F26", "#E9B949"], [372, 958, 54, "#2DBE8A", "#FFFFFF"], [622, 950, 62, "#F3B8C8", "#CC1F26"], [705, 960, 48, "#E9B949", "#CC1F26"]].forEach(([x, y, w, c1, c2]) => {
+[[300, 950, 64, "#CC1F26", "#E9B949"], [380, 962, 50, "#2DBE8A", "#FFFFFF"], [620, 955, 58, "#F3B8C8", "#CC1F26"], [700, 965, 46, "#E9B949", "#CC1F26"]].forEach(([x, y, w, c1, c2]) => {
   body += `<g><rect x="${x - w / 2}" y="${y - w * .7}" width="${w}" height="${w * .7}" rx="5" fill="${c1}"/><rect x="${x - 5}" y="${y - w * .7}" width="10" height="${w * .7}" fill="${c2}"/><path d="M${x} ${y - w * .7} C${x - 22} ${y - w * .7 - 20} ${x - 26} ${y - w * .7} ${x} ${y - w * .7}Z M${x} ${y - w * .7} C${x + 22} ${y - w * .7 - 20} ${x + 26} ${y - w * .7} ${x} ${y - w * .7}Z" fill="${c2}"/></g>`;
 });
-// 燈的位置：沿著一條條彩帶曲線排列，數量依該行寬度分配
-const N = GOAL, ROWS = Math.max(8, Math.round(Math.sqrt(N) * 0.95));
-const rowYs = Array.from({ length: ROWS }, (_, i) => TOP + 70 + (BOTTOM - TOP - 90) * (i / (ROWS - 1)));
-const widths = rowYs.map((y) => halfAt(y) * 2);
-const tw = widths.reduce((a, b) => a + b, 0);
-let counts = widths.map((w) => Math.max(2, Math.round(N * w / tw)));
-let diff = N - counts.reduce((a, b) => a + b, 0);
-for (let i = ROWS - 1; diff !== 0; i = (i - 1 + ROWS) % ROWS) { if (diff > 0) { counts[i]++; diff--; } else if (counts[i] > 2) { counts[i]--; diff++; } }
-const pts = [];
-rowYs.forEach((y, r) => {
-  const n = counts[r], h = halfAt(y) * 0.92, sag = 18 + r * 1.2, tilt = (r % 2 ? 1 : -1) * 10;
-  body += `<path d="M${CX - h} ${y - tilt} Q${CX} ${y + sag * 2} ${CX + h} ${y + tilt}" stroke="#E9B949" stroke-width="2" fill="none" opacity=".35"/>`;
-  for (let k = 0; k < n; k++) {
-    const t = n === 1 ? .5 : (k + .5) / n, x = CX - h + 2 * h * t;
-    const yy = (1 - t) * (1 - t) * (y - tilt) + 2 * (1 - t) * t * (y + sag * 2) + t * t * (y + tilt);
-    pts.push([x, yy]);
-  }
-});
-const order = pts.map((_, i) => i);
-for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-const lightR = Math.max(5, Math.min(11, 2600 / Math.sqrt(N) / 9));
-body += pts.map(([x, y], i) => `<circle class="light" id="L${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${lightR.toFixed(1)}" fill="#2B4A3D" style="--d:${(1.2 + rnd() * 1.8).toFixed(2)}s"/>`).join("");
-body += `<path class="topstar" id="topstar" d="${starPath(CX, TOP, 58, 24)}" fill="#6B5A2E" stroke="#E9B949" stroke-width="4" stroke-linejoin="round"/>`;
 svg.innerHTML = body;
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const order = shuffle(Array.from({ length: N }, (_, i) => "L" + i));
+const bonusOrder = shuffle(Array.from({ length: nA }, (_, i) => "A" + i).concat(Array.from({ length: nB }, (_, i) => "B" + i)));
 
 /* ---------- 更新畫面 ---------- */
-let shown = 0, goalShown = false;
-function setLit(n, recent) {
-  const prev = shown; shown = n;
-  const onCount = Math.min(n, N);
-  for (let k = 0; k < N; k++) {
-    const el = document.getElementById("L" + order[k]);
-    if (k < onCount) {
-      if (!el.classList.contains("on")) {
-        el.setAttribute("fill", COLORS[k % COLORS.length]); el.classList.add("on");
-        if (prev > 0 && k >= prev) { el.classList.add("new"); setTimeout(() => el.classList.remove("new"), 1500); }
-      }
+let shown = 0, goalShown = false, bonusShownGoal = false;
+function lightUp(list, count, prevCount, animate) {
+  for (let k = 0; k < list.length; k++) {
+    const el = document.getElementById(list[k]);
+    if (k < count) {
+      if (!el.classList.contains("on")) { el.setAttribute("fill", COLORS[k % COLORS.length]); el.classList.add("on");
+        if (animate && k >= prevCount) { el.classList.add("new"); setTimeout(() => el.classList.remove("new"), 1500); } }
     } else { el.classList.remove("on"); el.setAttribute("fill", "#2B4A3D"); }
   }
-  const lit = $("#lit"); lit.textContent = n;
+}
+function setLit(n, recent) {
+  const prev = shown; shown = n;
+  lightUp(order, Math.min(n, N), Math.min(prev, N), prev > 0);
+  lightUp(bonusOrder, Math.max(0, Math.min(n - N, BN)), Math.max(0, Math.min(prev - N, BN)), prev > 0);
+  const bonus = BN > 0 && n >= N, goal = bonus ? BONUS : N;
+  const lit = $("#lit"); lit.textContent = n; $("#goal").textContent = goal;
   if (n > prev && prev > 0) { lit.classList.remove("bump"); void lit.offsetWidth; lit.classList.add("bump"); }
-  $("#bar").style.width = Math.min(100, n / N * 100) + "%";
+  $("#bar").style.width = Math.min(100, n / goal * 100) + "%";
   $("#topstar").classList.toggle("on", n >= N);
-  $("#hint").innerHTML = n >= N ? `目標達成！已經點亮 <b>${n}</b> 顆燈，謝謝每一位聖誕故事收藏家！`
-    : `再 <b>${N - n}</b> 位同學完成闖關，就能點亮整棵聖誕樹！`;
-  if (n >= N && !goalShown && prev < N && prev > 0) { goalShown = true; const g = $("#goalBox"); g.hidden = false; setTimeout(() => (g.hidden = true), 6500); }
+  if (BN > 0) { $("#starA").classList.toggle("on", n >= BONUS); $("#starB").classList.toggle("on", n >= BONUS); }
+  $("#title").innerHTML = !bonus ? "全校一起<br>點亮<b>聖誕樹</b>" : n >= BONUS ? "全校點亮<br><b>聖誕森林</b>！" : "加碼挑戰<br>點亮<b>聖誕森林</b>";
+  $("#hint").innerHTML = !bonus ? (n >= N ? `目標達成！已經點亮 <b>${n}</b> 顆燈，謝謝每一位聖誕故事收藏家！` : `再 <b>${N - n}</b> 位同學完成闖關，就能點亮整棵聖誕樹！`)
+    : n >= BONUS ? `全校一起點亮了 <b>${n}</b> 顆燈，謝謝每一位聖誕故事收藏家！` : `許願樹已點亮！再 <b>${BONUS - n}</b> 位同學，就能點亮兩旁的聖誕樹！`;
+  const showGoal = (html) => { const g = $("#goalBox"); g.innerHTML = `<div>${html}</div>`; g.hidden = false; setTimeout(() => (g.hidden = true), 6500); };
+  if (n >= N && !goalShown && prev < N && prev > 0) { goalShown = true; showGoal("🎄 目標達成！<small>全校一起點亮了聖誕樹</small>"); }
+  if (BN > 0 && n >= BONUS && !bonusShownGoal && prev < BONUS && prev > 0) { bonusShownGoal = true; setTimeout(() => showGoal("🎄 加碼挑戰成功！<small>全校點亮了聖誕森林</small>"), N >= prev ? 7000 : 0); }
   if (recent) {
     $("#recent").innerHTML = recent.length ? recent.slice(0, 6).map((r, i) => `<li><span class="dot" style="--c:${COLORS[i % COLORS.length]}"></span>${esc(r.cls)} 班 ${esc(r.name)} 點亮了一顆燈<span class="t">${ago(r.at)}</span></li>`).join("")
       : `<li class="empty">還沒有人點燈，快來當第一位！</li>`;
@@ -201,7 +210,7 @@ async function load() {
 /* ---------- 示範模式：網址加 #demo ---------- */
 function demo() {
   const names = ["示範同學", "王○明", "陳○美", "林○華", "張○", "李○恩"], recent = [];
-  let n = Math.round(N * 0.42);
+  let n = +((location.hash.match(/n=(\d+)/) || [0, 0])[1]) || Math.round(N * 0.42);
   const step = () => {
     const add = 1 + Math.floor(Math.random() * 3);
     for (let i = 0; i < add; i++) recent.unshift({ cls: String(201 + Math.floor(Math.random() * 12)), name: names[Math.floor(Math.random() * names.length)], at: new Date().toISOString() });

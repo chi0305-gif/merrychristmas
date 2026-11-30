@@ -1685,7 +1685,9 @@ async function showTreeCount() {
   try {
     const d = await (await fetch(C.sheetUrl + "?action=stats&t=" + Date.now(), { cache: "no-store" })).json();
     const el = $("#treeNote");
-    if (el && typeof d.lit === "number") el.innerHTML = `✦ 你點亮了<b>全校聖誕樹</b>的一顆燈！<br>目前全校已點亮 <b>${d.lit}</b> / ${C.treeGoal || 300} 顆`;
+    if (el && typeof d.lit === "number") { const g = C.treeGoal || 300, b = Math.max(g, C.treeBonusGoal || g);
+      el.innerHTML = d.lit < g || b === g ? `✦ 你點亮了<b>全校聖誕樹</b>的一顆燈！<br>目前全校已點亮 <b>${d.lit}</b> / ${g} 顆`
+        : `✦ 你點亮了<b>聖誕森林</b>的一顆燈！<br>加碼挑戰：全校已點亮 <b>${d.lit}</b> / ${b} 顆`; }
   } catch (e) { /* 讀不到就只顯示第一行 */ }
 }
 

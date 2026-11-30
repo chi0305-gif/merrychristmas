@@ -20,7 +20,9 @@ window.QUEST_CONFIG = {
   sheetToken: "swsh-xmas-2026",
 
   // 全校點亮聖誕樹（tree.html）：目標燈數、遊戲網址（螢幕上的 QR Code 會連到這裡）
-  treeGoal: 300,
+  treeGoal: 400,
+  // 加碼挑戰：點滿 treeGoal 後，繼續點亮另外兩棵樹，直到這個數字
+  treeBonusGoal: 690,
   gameUrl: "https://chi0305-gif.github.io/merrychristmas/",
   // 完賽驗證碼用的鹽值（請在活動前改成只有工作人員知道的字串）
   salt: "dede-xmas-2026",

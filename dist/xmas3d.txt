@@ -64,7 +64,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 <div class="hud" id="hud" hidden>
   <div class="panel tl">
     <div class="eb" id="eventName">SWSH 平安夜</div>
-    <h1>全校許願樹<small>每完成一次聖誕閱讀闖關，就點亮一顆燈</small></h1>
+    <h1><span id="hudTitle">全校許願樹</span><small id="hudSub">每完成一次聖誕閱讀闖關，就點亮一顆燈</small></h1>
     <div class="cnt"><b id="lit">0</b><span>/ <span id="goalN">300</span> 顆燈</span></div>
     <div class="bar"><i id="bar"></i></div>
     <div class="recent" id="recent"></div>
@@ -2417,7 +2417,9 @@ window.QUEST_CONFIG = {
   sheetToken: "swsh-xmas-2026",
 
   // 全校點亮聖誕樹（tree.html）：目標燈數、遊戲網址（螢幕上的 QR Code 會連到這裡）
-  treeGoal: 300,
+  treeGoal: 400,
+  // 加碼挑戰：點滿 treeGoal 後，繼續點亮另外兩棵樹，直到這個數字
+  treeBonusGoal: 690,
   gameUrl: "https://chi0305-gif.github.io/merrychristmas/",
   // 完賽驗證碼用的鹽值（請在活動前改成只有工作人員知道的字串）
   salt: "dede-xmas-2026",
@@ -2447,6 +2449,7 @@ window.questCode = function (str) {
 "use strict";
 const C = window.QUEST_CONFIG || {};
 const GOAL = C.treeGoal || 300;
+const BONUS = Math.max(GOAL, C.treeBonusGoal || GOAL), BONUS_N = BONUS - GOAL;   // 加碼挑戰的燈數
 const DEMO = /demo/.test(location.hash);
 /* 電視流暢模式：智慧電視自動啟用（網址加 #lite 強制開啟、#hq 強制高畫質） */
 const IS_TV = /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|Android TV|AFT[A-Z]|CrKey|VIDAA|GoogleTV/i.test(navigator.userAgent);
@@ -2648,6 +2651,7 @@ const POINT_LIGHTS = [];                         // [x,y,z,強度, r,g,b]
 const GLOWS = [];                                // 靜態光點 [x,y,z,size, r,g,b,phase, on,sway,tw,0]
 let wishLights = [];                             // 許願樹燈在 GLOWS 裡的索引
 let wishOrder = [];
+let bonusLights = [], bonusTreeOf = [], bonusStars = [];   // 加碼挑戰：另外兩棵樹
 
 function addTree(mb, x, y, z, h, tint, mats) {
   const s = h;
@@ -2817,8 +2821,12 @@ function buildStatic() {
   };
   const wish = decorate(WT[0], WT[2], WT_H, GOAL, false, false);
   wishLights = wish.idx; WISH_STAR = wish.starGlow; WISH_TOP = wish.top;
-  decorate(-14, 11, 6.5, 0, false, false);
-  decorate(-9, -17, 7.5, 0, false, false);
+  const nA = Math.round(BONUS_N * .45), tA = decorate(-14, 11, 6.5, nA, false, false), tB = decorate(-9, -17, 7.5, BONUS_N - nA, false, false);
+  bonusStars = [tA.starGlow, tB.starGlow];
+  const bl = tA.idx.map((g) => [g, 1]).concat(tB.idx.map((g) => [g, 2]));
+  for (let i = bl.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [bl[i], bl[j]] = [bl[j], bl[i]]; }
+  bonusLights = bl.map((x) => x[0]); bonusTreeOf = bl.map((x) => x[1]);
+  BONUS_PL = POINT_LIGHTS.length; POINT_LIGHTS.push([-14, 3, 11, 0, 1, .7, .55], [-9, 3.5, -17, 0, 1, .7, .55]);
   // 許願樹的光（依點亮比例調整）
   SLEIGH_PL = POINT_LIGHTS.length; POINT_LIGHTS.push([0, -200, 0, 0, 1, .82, .5]);
   WISH_PL = POINT_LIGHTS.length; POINT_LIGHTS.push([WT[0], WT[1] + 3.5, WT[2], .3, 1, .7, .55]);
@@ -2827,6 +2835,7 @@ function buildStatic() {
   for (let i = wishOrder.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [wishOrder[i], wishOrder[j]] = [wishOrder[j], wishOrder[i]]; }
   return mb;
 }
+let BONUS_PL = 0;
 let WISH_STAR = 0, WISH_TOP = [0, 0, 0], WISH_PL = 0;
 
 function buildTreeInstances() {
@@ -3068,7 +3077,7 @@ function prepareCPU() {
   CPU.sfx = new Float32Array(SFX_MAX * 12);
   // 點光源 uniform 陣列
   const pri = [0, 1, 4, WISH_PL, SLEIGH_PL]; POINT_LIGHTS.forEach((_, i) => { if (!pri.includes(i)) pri.push(i); });
-  const ordered = pri.map((i) => POINT_LIGHTS[i]); WISH_PL = pri.indexOf(WISH_PL); SLEIGH_PL = pri.indexOf(SLEIGH_PL);
+  const ordered = pri.map((i) => POINT_LIGHTS[i]); WISH_PL = pri.indexOf(WISH_PL); SLEIGH_PL = pri.indexOf(SLEIGH_PL); BONUS_PL = pri.indexOf(BONUS_PL);
   CPU.pl = new Float32Array(10 * 4); CPU.pc = new Float32Array(10 * 3); CPU.pn = Math.min(LITE ? 5 : 10, ordered.length);
   ordered.slice(0, 10).forEach((p, i) => { CPU.pl.set(p.slice(0, 4), i * 4); CPU.pc.set(p.slice(4, 7), i * 3); });
 }
@@ -3132,11 +3141,14 @@ function tourAt(t, out) {
   const A = KEYS[(i - 1 + n) % n], B = KEYS[i], Cc = KEYS[(i + 1) % n], D = KEYS[(i + 2) % n];
   for (let k = 0; k < 3; k++) { out[k] = catmull(A[0][k], B[0][k], Cc[0][k], D[0][k], e); out[3 + k] = B[1][k] + (Cc[1][k] - B[1][k]) * e; }
 }
-const TREEVIEW = [WT[0] - 4, 3.2, WT[2] + 14, WT[0], 6.2, WT[2]];
+const TREEVIEW = new Float32Array([WT[0] - 4, 3.2, WT[2] + 14, WT[0], 6.2, WT[2]]);
+const VIEWS = [[WT[0] - 4, 3.2, WT[2] + 14, WT[0], 6.2, WT[2]], [-17, 2.8, 21, -14, 3.8, 11], [-12.5, 3, -6, -9, 4.5, -17]];
+function aimAt(tree) { const v = VIEWS[tree]; for (let k = 0; k < 6; k++) TREEVIEW[k] = v[k] + (k === 1 || k === 4 ? ground(v[k === 1 ? 0 : 3], v[k === 1 ? 2 : 5]) : 0); }
 let override = 0, overrideTarget = 0;
 const POI = [
   [0, 2.5, 0, "聖誕小木屋 Christmas Cabin"], [-2.3, 1.5, 3.1, "溫暖壁爐 Warm Hearth"], [13.5, 6, 6.5, "許願樹 Wishing Tree"],
   [6.5, 1.5, 11, "雪人 Snowman"], [-14, 4, 11, "聖誕樹 Christmas Tree"], [-20, 18, -120, "北極光 Aurora"], [2.6, 6.5, -1.2, "石砌煙囪 Chimney"],
+  [-9, 4.5, -17, "聖誕樹 Christmas Tree"],
   [0, -999, 0, "飛天雪橇 Flying Sleigh"]
 ];
 
@@ -3246,17 +3258,26 @@ function updateSleigh(dt, time) {
 /* ================= 許願樹燈的狀態 ================= */
 let litShown = 0, glowDirty = false;
 function setLightOn(glowIndex, on) { CPU.glow[glowIndex * 12 + 8] = on ? 1 : 0; glowDirty = true; }
+let bonusShown = 0;
 function applyLit(n, animate, names) {
-  const target = Math.min(n, wishLights.length);
-  if (!animate || target <= litShown) {
-    for (let k = 0; k < wishLights.length; k++) CPU.glow[wishLights[wishOrder[k]] * 12 + 8] = k < target ? 1 : 0;
-    glowDirty = true; litShown = target;
+  const mainT = Math.min(n, wishLights.length), bonusT = Math.max(0, Math.min(n - GOAL, bonusLights.length));
+  if (!animate || (mainT <= litShown && bonusT <= bonusShown)) {
+    for (let k = 0; k < wishLights.length; k++) CPU.glow[wishLights[wishOrder[k]] * 12 + 8] = k < mainT ? 1 : 0;
+    for (let k = 0; k < bonusLights.length; k++) CPU.glow[bonusLights[k] * 12 + 8] = k < bonusT ? 1 : 0;
+    litShown = mainT; bonusShown = bonusT;
   } else {
-    for (let k = litShown; k < target; k++) queue.push([wishLights[wishOrder[k]], names && names[target - 1 - k] ? names[target - 1 - k] : null]);
-    litShown = target;
+    const ev = [];
+    for (let k = litShown; k < mainT; k++) ev.push([wishLights[wishOrder[k]], 0]);
+    for (let k = bonusShown; k < bonusT; k++) ev.push([bonusLights[k], bonusTreeOf[k]]);
+    ev.forEach((e, j) => { const nm = names ? names[ev.length - 1 - j] : null; queue.push([e[0], nm || null, e[1]]); });
+    litShown = mainT; bonusShown = bonusT;
   }
-  CPU.glow[WISH_STAR * 12 + 8] = n >= GOAL ? 1 : 0; glowDirty = true;
+  CPU.glow[WISH_STAR * 12 + 8] = n >= GOAL ? 1 : 0;
+  for (const g of bonusStars) CPU.glow[g * 12 + 8] = BONUS_N > 0 && n >= BONUS ? 1 : 0;
+  glowDirty = true;
   CPU.pl[WISH_PL * 4 + 3] = .3 + 2.6 * Math.min(1, n / GOAL);
+  const bf = BONUS_N > 0 ? Math.max(0, Math.min(1, (n - GOAL) / BONUS_N)) : 0;
+  CPU.pl[BONUS_PL * 4 + 3] = 1.6 * bf; CPU.pl[(BONUS_PL + 1) * 4 + 3] = 1.6 * bf;
 }
 
 /* ================= 主迴圈 ================= */
@@ -3285,7 +3306,7 @@ function frame(now) {
     if (avg > (LITE ? .038 : .026) && scale > (LITE ? .35 : .45)) { scale = Math.max(LITE ? .35 : .45, scale - .1); resize(); } else if (avg < (LITE ? .025 : .015) && scale < 1) { scale = Math.min(1, scale + .05); resize(); } }
   // 有新燈：鏡頭轉向許願樹，流星飛過去點燈
   if (!SL.active && !fxState.active && !queue.length && time > SL.next) { SL.active = true; SL.t = +((location.hash.match(/st=(\d+)/) || [0, 0])[1]); }
-  if (!SL.active && !fxState.active && queue.length && now > nextEvent) { const [gi, nm] = queue.shift(); launchStar(gi); overrideTarget = 1; nextEvent = now + 3800; if (nm) showToast(nm); }
+  if (!SL.active && !fxState.active && queue.length && now > nextEvent) { const [gi, nm, tr] = queue.shift(); aimAt(tr); launchStar(gi); overrideTarget = 1; nextEvent = now + 3800; if (nm) showToast(nm); }
   if (!fxState.active && !queue.length) overrideTarget = 0;
   override += (overrideTarget - override) * Math.min(1, dt * .9);
   tourClock += dt * (1 - override * .9);
@@ -3362,7 +3383,10 @@ function hudTick() {
   $("#sleighSt").textContent = "雪橇：" + (!SL.active ? "在小木屋旁休息 Resting" : SL.t < 8 ? "雪地奔馳中 Running on Snow" : "夜空飛行中 In Flight");
 }
 function setHud(n, recent) {
-  $("#lit").textContent = n; $("#bar").style.width = Math.min(100, n / GOAL * 100) + "%";
+  const bonus = BONUS_N > 0 && n >= GOAL, goal = bonus ? BONUS : GOAL;
+  $("#lit").textContent = n; $("#goalN").textContent = goal; $("#bar").style.width = Math.min(100, n / goal * 100) + "%";
+  $("#hudTitle").textContent = !bonus ? "全校許願樹" : n >= BONUS ? "全校點亮聖誕森林！" : "加碼挑戰：聖誕森林";
+  $("#hudSub").textContent = !bonus ? "每完成一次聖誕閱讀闖關，就點亮一顆燈" : n >= BONUS ? "謝謝每一位聖誕故事收藏家" : `許願樹已點亮！再 ${BONUS - n} 位同學，點亮另外兩棵聖誕樹`;
   if (recent) $("#recent").innerHTML = recent.length ? recent.slice(0, 4).map((r) => `<div>✦ ${esc(r.cls)} 班 ${esc(r.name)}<em>${ago(r.at)}</em></div>`).join("") : "<div>還沒有人點燈，快來當第一位！</div>";
 }
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3374,6 +3398,7 @@ function onStats(n, recent) {
   const names = (recent || []).map((r) => `${r.cls} 班 ${r.name}`);
   applyLit(n, !firstLoad, names);
   setHud(n, recent);
+  if (!firstLoad && BONUS_N > 0 && n >= BONUS && lastN < BONUS) { SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = "<div>加碼挑戰成功！<small>全校點亮了聖誕森林</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
   if (!firstLoad && n >= GOAL && lastN < GOAL && !goalCelebrated) { goalCelebrated = true; SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = "<div>目標達成！<small>全校一起點亮了許願樹</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
   firstLoad = false; lastN = n;
 }
@@ -3385,7 +3410,7 @@ async function load() {
   } catch (e) { $("#status").textContent = "暫時讀不到資料，稍後自動重試"; }
 }
 function demo() {
-  const nm = ["示範同學", "王○明", "陳○美", "林○華", "張○", "李○恩"]; let n = Math.round(GOAL * .45); const rec = [];
+  const nm = ["示範同學", "王○明", "陳○美", "林○華", "張○", "李○恩"]; let n = +((location.hash.match(/n=(\d+)/) || [0, 0])[1]) || Math.round(GOAL * .45); const rec = [];
   onStats(n, []); $("#status").textContent = "示範模式（數字是假的）";
   setInterval(() => { const add = 1 + Math.floor(Math.random() * 2); for (let i = 0; i < add; i++) rec.unshift({ cls: String(201 + Math.floor(Math.random() * 12)), name: nm[Math.floor(Math.random() * nm.length)], at: new Date().toISOString() }); n += add; onStats(n, rec.slice(0, 6)); }, /fast/.test(location.hash) ? 3000 : 14000);
 }
