@@ -9,7 +9,7 @@ window.QUEST_CONFIG = {
   redeemPlace: "櫃台",
   englishName: "SWSH Christmas Reading Quest",
   slogan: "今年聖誕節，故事不會自己找到你，你必須親自把它找回來！",
-  targetMinutes: 10,
+  targetMinutes: 5,
 
   // 工作人員核銷用 PIN（請在活動前更改）
   staffPin: "1225",

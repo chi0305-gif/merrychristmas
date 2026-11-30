@@ -748,7 +748,7 @@ details.cb[open] summary { margin-bottom: 8px; }
       <div class="banner" id="pendingBanner" hidden></div>
       <div class="facts">
         <div class="f1"><b>5</b><span>個關卡</span></div>
-        <div class="f2"><b>10</b><span>分鐘完成</span></div>
+        <div class="f2"><b>5</b><span>分鐘完成</span></div>
         <div class="f3"><b>5</b><span>本推薦書</span></div>
       </div>
       <div class="btn-row"><button class="btn" id="btnStart">開始冒險</button></div>
@@ -789,7 +789,7 @@ details.cb[open] summary { margin-bottom: 8px; }
       </div>
       <div class="tag-fields">
         <label class="field" for="clsInput"><span class="fi"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z"/><path d="M9 20v-6h6v6"/></svg>班級</span>
-          <input class="input" id="clsInput" maxlength="6" autocomplete="off" inputmode="numeric" placeholder="例如 205">
+          <input class="input" id="clsInput" maxlength="8" autocomplete="off" placeholder="例如 205、高一忠">
         </label>
         <label class="field" for="seatInput"><span class="fi"><svg viewBox="0 0 24 24"><path d="M6 4h12v9H6zM4 13h16M7 13v7M17 13v7"/></svg>座號</span>
           <input class="input" id="seatInput" maxlength="2" autocomplete="off" inputmode="numeric" placeholder="例如 12">
@@ -1115,7 +1115,7 @@ function renderPrologue() {
 }
 $("#teamForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  const cls = $("#clsInput").value.trim(), seat = $("#seatInput").value.trim(), name = $("#nameInput").value.trim();
+  const cls = $("#clsInput").value.trim().replace(/\s*班$/, ""), seat = $("#seatInput").value.trim(), name = $("#nameInput").value.trim();
   const err = !cls ? ["請輸入班級。", "#clsInput"] : !/^\d{1,2}$/.test(seat) ? ["座號請輸入 1–2 位數字。", "#seatInput"] : !name ? ["請輸入姓名，證書上會用到喔。", "#nameInput"] : null;
   if (err) { $("#teamErr").textContent = err[0]; $(err[1]).focus(); shake($(err[1])); return; }
   $("#teamErr").textContent = "";
