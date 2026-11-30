@@ -1,0 +1,3233 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>平安夜許願樹</title>
+<style>
+/* 圖書館智慧電視用：WebGL2 即時 3D 平安夜場景。許願樹上的燈＝完成聖誕閱讀闖關的人數。 */
+:root { --gold: #F2C25C; --red: #E2453C; --mint: #5FE0A8; --ink: #EAF2FF; --dim: #A9B8CF; --glass: rgba(10, 18, 34, .52); }
+html, body { margin: 0; height: 100%; background: #050913; overflow: hidden; touch-action: none; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  color: var(--ink); font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+[hidden] { display: none !important; }
+.hud { position: fixed; inset: 0; pointer-events: none; padding: max(2.2vh, env(safe-area-inset-top, 0px)) max(2.2vw, env(safe-area-inset-right, 0px)) max(2.2vh, env(safe-area-inset-bottom, 0px)) max(2.2vw, env(safe-area-inset-left, 0px)); }
+.panel { position: absolute; background: var(--glass); border: 1px solid rgba(255,255,255,.12); border-radius: 1.4vw; padding: 1.6vh 1.4vw; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.tl { top: 2.4vh; left: 2vw; width: 27vw; }
+.tl .eb { font-size: 1.05vw; letter-spacing: .3em; color: var(--gold); font-weight: 700; }
+.tl h1 { margin: .4vh 0 .6vh; font-size: 2.3vw; line-height: 1.2; font-weight: 900; }
+.tl h1 small { display: block; font-size: .5em; font-weight: 400; color: var(--dim); letter-spacing: .05em; }
+.cnt { display: flex; align-items: baseline; gap: .5vw; }
+.cnt b { font-size: 5.2vw; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; text-shadow: 0 0 1.6vw rgba(242,194,92,.55); }
+.cnt span { font-size: 1.4vw; color: var(--dim); }
+.bar { height: .9vh; border-radius: 1vh; background: rgba(255,255,255,.14); overflow: hidden; margin: 1vh 0 1.2vh; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--red), var(--gold)); border-radius: 1vh; transition: width 1.5s ease; }
+.recent { font-size: 1.05vw; line-height: 1.9; color: var(--ink); }
+.recent div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent em { font-style: normal; color: var(--dim); font-size: .85em; margin-left: .4vw; }
+.tr { top: 2.4vh; right: 2vw; text-align: right; font-size: 1.05vw; line-height: 1.9; min-width: 17vw; }
+.tr .cd { font-size: 1.5vw; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tr .lbl { color: var(--dim); }
+.tr .focus { margin-top: .5vh; color: var(--mint); font-weight: 700; }
+.br { right: 2vw; bottom: 2.6vh; display: flex; align-items: center; gap: 1vw; max-width: 30vw; }
+.br .qr { width: 7.4vw; background: #fff; padding: .4vw; border-radius: .6vw; flex: none; }
+.br .qr svg { display: block; width: 100%; height: auto; }
+.br p { margin: 0; font-size: 1.05vw; line-height: 1.6; }
+.br p b { display: block; color: var(--gold); font-size: 1.35vw; }
+.toast { position: fixed; left: 50%; top: 13vh; transform: translateX(-50%); background: rgba(16, 30, 26, .78); border: 1px solid rgba(242,194,92,.6);
+  color: #FFF3D6; font-size: 1.9vw; font-weight: 700; padding: 1.4vh 2.6vw; border-radius: 4vw; box-shadow: 0 0 3vw rgba(242,194,92,.35); white-space: nowrap; animation: toast 6s ease both; pointer-events: none; }
+@keyframes toast { 0% { opacity: 0; transform: translate(-50%, -2vh); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+.goal { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.goal div { font-size: 5vw; font-weight: 900; color: #FFF6DA; text-shadow: 0 0 2vw rgba(242,194,92,.9), 0 .4vw 0 #8E2A22; animation: goal 7s ease both; text-align: center; }
+.goal small { display: block; font-size: .4em; font-weight: 700; color: var(--gold); }
+@keyframes goal { 0% { opacity: 0; transform: scale(.6); } 12%, 85% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+.status { position: fixed; left: 2vw; bottom: 1.2vh; font-size: .8vw; color: rgba(169,184,207,.7); pointer-events: none; }
+.cover { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: radial-gradient(circle at 50% 30%, #14233F, #050913 70%); z-index: 5; }
+.cover h2 { margin: 0; font-size: max(30px, 4.4vw); font-weight: 900; letter-spacing: .08em; text-shadow: 0 0 2vw rgba(242,194,92,.5); }
+.cover h2 small { display: block; font-size: .32em; letter-spacing: .4em; color: var(--gold); margin-bottom: 1.2vh; }
+.cover p { margin: 2vh 0 3vh; color: var(--dim); font-size: max(15px, 1.4vw); }
+.cover button { font: inherit; font-size: max(18px, 1.6vw); font-weight: 700; color: #2A1606; background: linear-gradient(#FFD983, #E9A93C); border: 0; border-radius: 4vw; padding: 1.4vh 3vw; box-shadow: 0 0 2.4vw rgba(242,194,92,.55); cursor: pointer; }
+.cover button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.cover .auto { margin-top: 1.6vh; font-size: max(12px, .9vw); color: rgba(169,184,207,.7); }
+.msg { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 6vw; z-index: 6; background: #050913; font-size: max(16px, 1.6vw); line-height: 1.8; }
+.msg a { color: var(--gold); }
+@media (max-aspect-ratio: 1/1) {
+  .tl { width: auto; right: 2vw; } .tl h1 { font-size: 5vw; } .tl .eb, .recent, .tr, .br p { font-size: 3vw; } .cnt b { font-size: 11vw; } .cnt span { font-size: 3.4vw; }
+  .tr { top: auto; bottom: 16vh; left: 2vw; right: auto; text-align: left; } .br { max-width: none; left: 2vw; } .br .qr { width: 18vw; } .toast { font-size: 4vw; }
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div class="panel tl">
+    <div class="eb" id="eventName">SWSH 平安夜</div>
+    <h1>全校許願樹<small>每完成一次聖誕閱讀闖關，就點亮一顆燈</small></h1>
+    <div class="cnt"><b id="lit">0</b><span>/ <span id="goalN">300</span> 顆燈</span></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="recent" id="recent"></div>
+  </div>
+  <div class="panel tr">
+    <div class="lbl">距離平安夜</div>
+    <div class="cd" id="cd">--</div>
+    <div id="wx">氣溫 -6°C　風速 2.4 m/s</div>
+    <div class="focus" id="focus">聖誕小木屋 Christmas Cabin</div>
+  </div>
+  <div class="panel br">
+    <div class="qr" id="qr"></div>
+    <p><b>掃我一起點燈！</b>完成「叮叮噹！聖誕閱讀闖關」<br>許願樹就會為你亮起一顆燈</p>
+  </div>
+</div>
+<div class="status" id="status"></div>
+<div id="fx"></div>
+
+<div class="cover" id="cover">
+  <div>
+    <h2><small>SWSH CHRISTMAS EVE</small>平安夜・全校許願樹</h2>
+    <p>雪夜裡的小木屋旁，許願樹會為每一位完成閱讀闖關的同學亮起一顆燈</p>
+    <button id="enter">進入平安夜</button>
+    <div class="auto" id="auto">5 秒後自動進入</div>
+  </div>
+</div>
+<div class="msg" id="msg" hidden></div>
+
+<script>
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+(function (factory) {
+  if (typeof define === 'function' && define.amd) {
+      define([], factory);
+  } else if (typeof exports === 'object') {
+      module.exports = factory();
+  }
+}(function () {
+    return qrcode;
+}));
+
+</script>
+<script>
+/*
+ * SWSH Christmas Reading Quest — 活動設定檔
+ * 想換地點、密碼、題目或推薦書，只要改這個檔案即可。
+ * index.html（學生遊戲）與 staff.html（工作人員後台）共用這份設定。
+ */
+window.QUEST_CONFIG = {
+  eventName: "SWSH四維高中圖書館聖誕活動",
+  questName: "叮叮噹！聖誕閱讀闖關：2026的最後任務",
+  redeemPlace: "櫃台",
+  englishName: "SWSH Christmas Reading Quest",
+  slogan: "今年聖誕節，故事不會自己找到你，你必須親自把它找回來！",
+  targetMinutes: 10,
+
+  // 工作人員核銷用 PIN（請在活動前更改）
+  staffPin: "1225",
+
+  // Google 試算表紀錄：貼上 Apps Script「網頁應用程式」網址（https://script.google.com/macros/s/.../exec）。留空就不傳送。
+  sheetUrl: "https://script.google.com/macros/s/AKfycbznB1yG8wRwrBhycCbSwixpEiXsCpG6Ihb_uUaIRBJ6-Xs_tQMuXp6KjKQYRF1fEoIt/exec",
+  // 要和 Apps Script 裡的 TOKEN 相同
+  sheetToken: "swsh-xmas-2026",
+
+  // 全校點亮聖誕樹（tree.html）：目標燈數、遊戲網址（螢幕上的 QR Code 會連到這裡）
+  treeGoal: 300,
+  gameUrl: "https://chi0305-gif.github.io/merrychristmas/",
+  // 完賽驗證碼用的鹽值（請在活動前改成只有工作人員知道的字串）
+  salt: "dede-xmas-2026",
+
+  // 每一關的建議地點與通關字（關卡依序開放，不需要掃 QR Code）
+  stages: [
+    { id: 1, title: "聖誕老人的遺失信件", short: "聖誕信件", place: "圖書館入口", type: "閱讀理解", char: "暖" },
+    { id: 2, title: "雪人的記憶拼圖",   short: "雪人拼圖", place: "校園穿堂／閱讀區", type: "文字重組", char: "愛" },
+    { id: 3, title: "麋鹿的神祕書單",   short: "神祕書單", place: "圖書館書架區", type: "書籍偵探", char: "讀" },
+    { id: 4, title: "聖誕密碼研究所",   short: "密碼研究所", place: "教學大樓公共空間", type: "邏輯推理", char: "閱" },
+    { id: 5, title: "DeDe 的最後禮物",  short: "DeDe 終極任務", place: "圖書館聖誕樹旁", type: "終極任務", char: "心" }
+  ]
+};
+
+/* 完賽驗證碼：學生端與工作人員端用同一個函式計算（FNV-1a 雜湊 → 5 碼） */
+window.questCode = function (str) {
+  var h = 0x811c9dc5;
+  for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  var A = "ACDEFHJKLMNPRTUVWXY34679", out = "";
+  for (var j = 0; j < 5; j++) { out += A[h % A.length]; h = Math.floor(h / A.length) + (j * 7919); }
+  return out;
+};
+
+</script>
+<script>
+(function () {
+"use strict";
+const C = window.QUEST_CONFIG || {};
+const GOAL = C.treeGoal || 300;
+const DEMO = /demo/.test(location.hash);
+const $ = (s) => document.querySelector(s);
+const canvas = $("#gl");
+
+/* ================= 數學工具（全部預先配置，渲染迴圈不產生新物件） ================= */
+function persp(o, fovy, asp, n, f) { const t = 1 / Math.tan(fovy / 2); o.fill(0); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); }
+function lookAt(o, ex, ey, ez, cx, cy, cz) {
+  let zx = ex - cx, zy = ey - cy, zz = ez - cz; let l = 1 / Math.hypot(zx, zy, zz); zx *= l; zy *= l; zz *= l;
+  let xx = zz, xy = 0, xz = -zx; l = Math.hypot(xx, xz) || 1; xx /= l; xz /= l;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  o[0] = xx; o[1] = yx; o[2] = zx; o[3] = 0; o[4] = xy; o[5] = yy; o[6] = zy; o[7] = 0; o[8] = xz; o[9] = yz; o[10] = zz; o[11] = 0;
+  o[12] = -(xx * ex + xy * ey + xz * ez); o[13] = -(yx * ex + yy * ey + yz * ez); o[14] = -(zx * ex + zy * ey + zz * ez); o[15] = 1;
+}
+function mul(o, a, b) { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } }
+function inv(o, m) {
+  const a00 = m[0], a01 = m[1], a02 = m[2], a03 = m[3], a10 = m[4], a11 = m[5], a12 = m[6], a13 = m[7], a20 = m[8], a21 = m[9], a22 = m[10], a23 = m[11], a30 = m[12], a31 = m[13], a32 = m[14], a33 = m[15];
+  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11, b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12;
+  const b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30, b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+  const d = 1 / (b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06);
+  o[0] = (a11 * b11 - a12 * b10 + a13 * b09) * d; o[1] = (a02 * b10 - a01 * b11 - a03 * b09) * d; o[2] = (a31 * b05 - a32 * b04 + a33 * b03) * d; o[3] = (a22 * b04 - a21 * b05 - a23 * b03) * d;
+  o[4] = (a12 * b08 - a10 * b11 - a13 * b07) * d; o[5] = (a00 * b11 - a02 * b08 + a03 * b07) * d; o[6] = (a32 * b02 - a30 * b05 - a33 * b01) * d; o[7] = (a20 * b05 - a22 * b02 + a23 * b01) * d;
+  o[8] = (a10 * b10 - a11 * b08 + a13 * b06) * d; o[9] = (a01 * b08 - a00 * b10 - a03 * b06) * d; o[10] = (a30 * b04 - a31 * b02 + a33 * b00) * d; o[11] = (a21 * b02 - a20 * b04 - a23 * b00) * d;
+  o[12] = (a11 * b07 - a10 * b09 - a12 * b06) * d; o[13] = (a00 * b09 - a01 * b07 + a02 * b06) * d; o[14] = (a31 * b01 - a30 * b03 - a32 * b00) * d; o[15] = (a20 * b03 - a21 * b01 + a22 * b00) * d;
+}
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+let seed = 1225;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+/* ================= 地形高度（JS 與擺放物件共用） ================= */
+function ground(x, z) {
+  const r = Math.hypot(x, z);
+  const hills = 4.2 * Math.sin(x * 0.021 + 1.3) + 3.6 * Math.cos(z * 0.017 - 0.4) + 2.1 * Math.sin((x + z) * 0.043) + 1.2 * Math.cos(x * 0.071 - z * 0.052);
+  return smooth(26, 95, r) * (hills + 3) + smooth(170, 420, r) * 30 * (0.65 + 0.35 * Math.sin(Math.atan2(z, x) * 3 + 1));
+}
+
+/* ================= 幾何建構器（頂點：位置3 法線3 顏色3 材質1 UV2） ================= */
+const MAT = { SNOWGROUND: 0, DIFFUSE: 1, LOG: 2, LOGEND: 3, STONE: 4, SNOW: 5, FOLIAGE: 6, WINDOW: 7, EMISSIVE: 8, ICE: 9, PLANK: 10, MOUNTAIN: 11, METAL: 12, BARK: 13 };
+class MB {
+  constructor(cap) { this.a = new Float32Array(cap * 12); this.n = 0; this.col = [1, 1, 1]; this.mat = 1; this.setT(0, 0, 0, 0, 0, 0, 1); }
+  setT(tx, ty, tz, rx, ry, rz, s) {
+    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+    // R = Ry * Rx * Rz
+    this.m = [
+      cy * cz + sy * sx * sz, cx * sz, -sy * cz + cy * sx * sz,
+      -cy * sz + sy * sx * cz, cx * cz, sy * sz + cy * sx * cz,
+      sy * cx, -sx, cy * cx
+    ];
+    this.t = [tx, ty, tz]; this.s = s || 1; return this;
+  }
+  c(r, g, b, mat) { this.col = [r, g, b]; if (mat !== undefined) this.mat = mat; return this; }
+  v(x, y, z, nx, ny, nz, u, w) {
+    if (this.n * 12 >= this.a.length) { const b = new Float32Array(this.a.length * 2); b.set(this.a); this.a = b; }
+    const m = this.m, s = this.s, o = this.n * 12, A = this.a;
+    A[o] = (m[0] * x + m[3] * y + m[6] * z) * s + this.t[0];
+    A[o + 1] = (m[1] * x + m[4] * y + m[7] * z) * s + this.t[1];
+    A[o + 2] = (m[2] * x + m[5] * y + m[8] * z) * s + this.t[2];
+    A[o + 3] = m[0] * nx + m[3] * ny + m[6] * nz; A[o + 4] = m[1] * nx + m[4] * ny + m[7] * nz; A[o + 5] = m[2] * nx + m[5] * ny + m[8] * nz;
+    A[o + 6] = this.col[0]; A[o + 7] = this.col[1]; A[o + 8] = this.col[2]; A[o + 9] = this.mat; A[o + 10] = u; A[o + 11] = w; this.n++;
+  }
+  tri(p0, p1, p2, uv0, uv1, uv2) {
+    const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    this.v(p0[0], p0[1], p0[2], nx, ny, nz, uv0[0], uv0[1]); this.v(p1[0], p1[1], p1[2], nx, ny, nz, uv1[0], uv1[1]); this.v(p2[0], p2[1], p2[2], nx, ny, nz, uv2[0], uv2[1]);
+  }
+  quad(a, b, c, d, ua, ub, uc, ud) { this.tri(a, b, c, ua, ub, uc); this.tri(a, c, d, ua, uc, ud); }
+  box(x0, y0, z0, x1, y1, z1) {
+    const P = (x, y, z) => [x, y, z];
+    this.quad(P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), [x0, y0], [x1, y0], [x1, y1], [x0, y1]);
+    this.quad(P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), [x1, y0], [x0, y0], [x0, y1], [x1, y1]);
+    this.quad(P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), [z1, y0], [z0, y0], [z0, y1], [z1, y1]);
+    this.quad(P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), [z0, y0], [z1, y0], [z1, y1], [z0, y1]);
+    this.quad(P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0), [x0, z1], [x1, z1], [x1, z0], [x0, z0]);
+    this.quad(P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1), [x0, z0], [x1, z0], [x1, z1], [x0, z1]);
+  }
+  cyl(y0, y1, r, seg, capMat) {
+    const sideMat = this.mat;
+    for (let i = 0; i < seg; i++) {
+      const a0 = i / seg * 6.2832, a1 = (i + 1) / seg * 6.2832, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      this.v(r * c0, y0, r * s0, c0, 0, s0, y0, i / seg); this.v(r * c1, y0, r * s1, c1, 0, s1, y0, (i + 1) / seg); this.v(r * c1, y1, r * s1, c1, 0, s1, y1, (i + 1) / seg);
+      this.v(r * c0, y0, r * s0, c0, 0, s0, y0, i / seg); this.v(r * c1, y1, r * s1, c1, 0, s1, y1, (i + 1) / seg); this.v(r * c0, y1, r * s0, c0, 0, s0, y1, i / seg);
+      if (capMat !== undefined && capMat !== null) {
+        this.mat = capMat;
+        this.v(0, y1, 0, 0, 1, 0, 0, 0); this.v(r * c1, y1, r * s1, 0, 1, 0, c1, s1); this.v(r * c0, y1, r * s0, 0, 1, 0, c0, s0);
+        this.v(0, y0, 0, 0, -1, 0, 0, 0); this.v(r * c0, y0, r * s0, 0, -1, 0, c0, s0); this.v(r * c1, y0, r * s1, 0, -1, 0, c1, s1);
+        this.mat = sideMat;
+      }
+    }
+  }
+  cone(y0, y1, r, seg, jag, droop) {
+    const k = r / (y1 - y0), ny = k / Math.hypot(1, k), nr = 1 / Math.hypot(1, k);
+    for (let i = 0; i < seg; i++) {
+      const a0 = i / seg * 6.2832, a1 = (i + 1) / seg * 6.2832;
+      const r0 = r * (1 + (i % 2 ? -jag : jag)), r1 = r * (1 + ((i + 1) % 2 ? -jag : jag));
+      const d0 = i % 2 ? 0 : droop, d1 = (i + 1) % 2 ? 0 : droop;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), cm = Math.cos((a0 + a1) / 2), sm = Math.sin((a0 + a1) / 2);
+      this.v(r0 * c0, y0 - d0, r0 * s0, c0 * nr, ny, s0 * nr, 0, y0);
+      this.v(r1 * c1, y0 - d1, r1 * s1, c1 * nr, ny, s1 * nr, 1, y0);
+      this.v(0, y1, 0, cm * nr * .3, 1, sm * nr * .3, .5, y1);
+      this.v(r0 * c0, y0 - d0, r0 * s0, 0, -1, 0, 0, 0); this.v(0, y0 + (y1 - y0) * .15, 0, 0, -1, 0, 0, 0); this.v(r1 * c1, y0 - d1, r1 * s1, 0, -1, 0, 0, 0);
+    }
+  }
+  sphere(r, la, lo) {
+    for (let i = 0; i < la; i++) for (let j = 0; j < lo; j++) {
+      const t0 = i / la * Math.PI, t1 = (i + 1) / la * Math.PI, p0 = j / lo * 6.2832, p1 = (j + 1) / lo * 6.2832;
+      const P = (t, p) => [Math.sin(t) * Math.cos(p), Math.cos(t), Math.sin(t) * Math.sin(p)];
+      const a = P(t0, p0), b = P(t0, p1), c = P(t1, p1), d = P(t1, p0);
+      for (const q of [a, b, c, a, c, d]) this.v(q[0] * r, q[1] * r, q[2] * r, q[0], q[1], q[2], q[0], q[1]);
+    }
+  }
+  torus(R, r, s1, s2) {
+    for (let i = 0; i < s1; i++) for (let j = 0; j < s2; j++) {
+      const pt = (a, b) => { const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); return [(R + r * cb) * ca, (R + r * cb) * sa, r * sb, cb * ca, cb * sa, sb]; };
+      const a0 = i / s1 * 6.2832, a1 = (i + 1) / s1 * 6.2832, b0 = j / s2 * 6.2832, b1 = (j + 1) / s2 * 6.2832;
+      const q = [pt(a0, b0), pt(a1, b0), pt(a1, b1), pt(a0, b0), pt(a1, b1), pt(a0, b1)];
+      for (const p of q) this.v(p[0], p[1], p[2], p[3], p[4], p[5], a0, b0);
+    }
+  }
+}
+
+/* ================= 場景資料 ================= */
+const CABIN_EAVE = 3.75, RIDGE = 6.8, EAVE_Z = 3.75;
+const WT = [13.5, 0, 6.5], WT_H = 10.5;        // 許願樹位置與高度
+const POINT_LIGHTS = [];                         // [x,y,z,強度, r,g,b]
+const GLOWS = [];                                // 靜態光點 [x,y,z,size, r,g,b,phase, on,sway,tw,0]
+let wishLights = [];                             // 許願樹燈在 GLOWS 裡的索引
+let wishOrder = [];
+
+function addTree(mb, x, y, z, h, tint, mats) {
+  const s = h;
+  mb.setT(x, y, z, 0, rnd() * 6.28, 0, s);
+  mb.c(.32, .2, .12, MAT.BARK); mb.cyl(0, .14, .035, 8);
+  const layers = [[.1, .46, .43], [.3, .66, .34], [.5, .85, .24], [.69, 1.0, .14]];
+  for (const [y0, y1, r] of layers) { mb.c(.05 + tint * .02, .16 + tint * .04, .09 + tint * .02, MAT.FOLIAGE); mb.cone(y0, y1, r, 18, .14, .025); }
+  return mb;
+}
+function treeMesh() { const mb = new MB(4000); addTree(mb, 0, 0, 0, 1, 0); mb.setT(0, 0, 0, 0, 0, 0, 1); return mb; }
+
+function buildStatic() {
+  const mb = new MB(200000);
+  /* ---- 地形 ---- */
+  const N = 120, S = 840;
+  const hgt = (i, j) => ground(-S / 2 + i * S / N, -S / 2 + j * S / N);
+  mb.c(1, 1, 1, MAT.SNOWGROUND);
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const P = (a, b) => { const x = -S / 2 + a * S / N, z = -S / 2 + b * S / N; return [x, ground(x, z), z]; };
+    const nrm = (a, b) => { const e = 1; const x = -S / 2 + a * S / N, z = -S / 2 + b * S / N; const hx = ground(x + e, z) - ground(x - e, z), hz = ground(x, z + e) - ground(x, z - e); const l = Math.hypot(hx, 2 * e, hz); return [-hx / l, 2 * e / l, -hz / l]; };
+    const q = [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]];
+    for (const [a, b] of q) { const p = P(a, b), n = nrm(a, b); mb.v(p[0], p[1], p[2], n[0], n[1], n[2], p[0], p[2]); }
+  }
+  void hgt;
+  /* ---- 遠山 ---- */
+  mb.c(1, 1, 1, MAT.MOUNTAIN);
+  const MS = 360;
+  for (let k = 0; k < 2; k++) {
+    const R = 780 + k * 280, ROWS = 5;
+    const pk = (a) => (k ? 230 : 150) + (Math.abs(Math.sin(a * 5 + k)) * 120 + Math.abs(Math.sin(a * 13 + 2 + k * 3)) * 55 + Math.abs(Math.sin(a * 31 + k)) * 20 + Math.sin(a * 71) * 6) * (k ? 1.35 : 1);
+    const vtx = (a, j) => { const f = j / ROWS, h = pk(a), rr = R + 140 * f * f, y = -20 + (h + 20) * (1 - Math.pow(1 - f, 1.6)); const ca = Math.cos(a), sa = Math.sin(a);
+      const dh = (pk(a + .004) - pk(a - .004)) / (.008 * R); let nx = -ca * .55 - sa * dh * .8, ny = .75, nz = -sa * .55 + ca * dh * .8; const l = Math.hypot(nx, ny, nz); return [ca * rr, y, sa * rr, nx / l, ny / l, nz / l]; };
+    for (let i = 0; i < MS; i++) for (let j = 0; j < ROWS; j++) {
+      const a0 = i / MS * 6.2832, a1 = (i + 1) / MS * 6.2832;
+      const q = [vtx(a0, j), vtx(a1, j), vtx(a1, j + 1), vtx(a0, j), vtx(a1, j + 1), vtx(a0, j + 1)];
+      for (const v of q) mb.v(v[0], v[1], v[2], v[3], v[4], v[5], 0, 0);
+    }
+  }
+  /* ---- 小木屋 ---- */
+  const LR = .19, LSTEP = .4, NLOG = 9;
+  // 填縫（原木之間的灰泥）
+  mb.setT(0, 0, 0, 0, 0, 0, 1); mb.c(.62, .58, .52, MAT.DIFFUSE); mb.box(-3.95, 0, -3.0, 3.95, CABIN_EAVE, 3.0);
+  for (let i = 0; i < NLOG; i++) {
+    const y = .2 + i * LSTEP;
+    const tone = .9 + rnd() * .2;
+    mb.c(.33 * tone, .21 * tone, .12 * tone, MAT.LOG);
+    for (const z of [3.0, -3.0]) { mb.setT(0, y, z, 0, 0, Math.PI / 2, 1); mb.cyl(-4.45, 4.45, LR, 14, MAT.LOGEND); }
+    for (const x of [3.95, -3.95]) { mb.setT(x, y + LSTEP / 2, 0, Math.PI / 2, 0, 0, 1); mb.cyl(-3.5, 3.5, LR, 14, MAT.LOGEND); }
+  }
+  // 山牆（三角形木板）
+  mb.setT(0, 0, 0, 0, 0, 0, 1); mb.c(.42, .27, .16, MAT.PLANK);
+  for (const z of [3.02, -3.02]) {
+    const s = Math.sign(z);
+    const a = [-3.95, CABIN_EAVE, z], b = [3.95, CABIN_EAVE, z], c = [0, RIDGE, z];
+    if (s > 0) mb.tri(a, b, c, [-3.95, CABIN_EAVE], [3.95, CABIN_EAVE], [0, RIDGE]); else mb.tri(b, a, c, [3.95, CABIN_EAVE], [-3.95, CABIN_EAVE], [0, RIDGE]);
+  }
+  // 屋頂與厚雪
+  const ang = Math.atan2(RIDGE - CABIN_EAVE, EAVE_Z), slope = Math.hypot(RIDGE - CABIN_EAVE, EAVE_Z);
+  for (const s of [1, -1]) {
+    const cy = (RIDGE + CABIN_EAVE) / 2, cz = s * EAVE_Z / 2, nz = Math.sin(ang) * s, ny = Math.cos(ang);
+    mb.setT(0, cy, cz, s * ang, 0, 0, 1); mb.c(.25, .16, .1, MAT.PLANK); mb.box(-4.75, -.09, -slope / 2 - .1, 4.75, .09, slope / 2 + .1);
+    mb.setT(0, cy + ny * .3, cz + nz * .3, s * ang, 0, 0, 1); mb.c(.93, .96, 1, MAT.SNOW); mb.box(-4.85, -.22, -slope / 2 - .15, 4.85, .22, slope / 2 + .05);
+    // 屋簷邊蓬鬆的雪
+    mb.setT(0, CABIN_EAVE + .12, s * (EAVE_Z + .15), 0, 0, Math.PI / 2, 1); mb.cyl(-4.85, 4.85, .3, 12, MAT.SNOW);
+  }
+  mb.setT(0, RIDGE + .15, 0, 0, 0, Math.PI / 2, 1); mb.c(.93, .96, 1, MAT.SNOW); mb.cyl(-4.85, 4.85, .32, 12, MAT.SNOW);
+  // 冰柱
+  mb.c(.75, .85, .95, MAT.ICE);
+  for (const s of [1, -1]) for (let x = -4.6; x <= 4.6; x += .17) {
+    const len = .15 + Math.pow(rnd(), 2) * .85;
+    mb.setT(x + rnd() * .06, CABIN_EAVE - .08, s * (EAVE_Z + .08), Math.PI, 0, 0, 1); mb.cone(0, len, .035 + rnd() * .02, 6, 0, 0);
+  }
+  // 煙囪
+  mb.setT(0, 0, 0, 0, 0, 0, 1); mb.c(.5, .5, .52, MAT.STONE); mb.box(2.15, 3.2, -1.65, 3.05, 7.6, -.75);
+  mb.c(.93, .96, 1, MAT.SNOW); mb.box(2.08, 7.6, -1.72, 3.12, 7.78, -.68);
+  // 門、門框、花圈
+  mb.c(.38, .2, .12, MAT.PLANK); mb.box(-.58, 0, 3.0, .58, 2.15, 3.2);
+  mb.c(.28, .17, .1, MAT.PLANK); mb.box(-.7, 0, 3.0, -.58, 2.3, 3.26); mb.box(.58, 0, 3.0, .7, 2.3, 3.26); mb.box(-.7, 2.15, 3.0, .7, 2.3, 3.26);
+  mb.c(.85, .65, .3, MAT.METAL); mb.setT(.42, 1.05, 3.22, 0, 0, 0, 1); mb.sphere(.045, 5, 8);
+  mb.setT(0, 1.55, 3.24, 0, 0, 0, 1); mb.c(.06, .22, .1, MAT.FOLIAGE); mb.torus(.28, .085, 22, 8);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; mb.setT(Math.cos(a) * .28, 1.55 + Math.sin(a) * .28, 3.33, 0, 0, 0, 1); mb.c(.72, .05, .06, MAT.DIFFUSE); mb.sphere(.028, 4, 6); }
+  for (let i = 0; i < 4; i++) { const a = 3.6 + i * .5; mb.setT(Math.cos(a) * .27, 1.55 + Math.sin(a) * .27, 3.34, 0, 0, 0, 1); mb.c(.35, .22, .12, MAT.DIFFUSE); mb.sphere(.05, 4, 6); }
+  mb.setT(0, 1.28, 3.3, 0, 0, 0, 1); mb.c(.78, .07, .08, MAT.DIFFUSE); mb.box(-.14, -.05, -.02, .14, .05, .04); mb.box(-.04, -.22, -.02, .04, -.03, .04);
+  // 窗戶（窗框＋室內透視）
+  const windowAt = (cx, cy, cz, ry, tx, tz) => {
+    mb.setT(cx, cy, cz, 0, ry, 0, 1); mb.c(.3, .18, .1, MAT.PLANK);
+    mb.box(-.62, -.62, -.02, .62, -.5, .16); mb.box(-.62, .5, -.02, .62, .62, .16); mb.box(-.62, -.5, -.02, -.5, .5, .16); mb.box(.5, -.5, -.02, .62, .5, .16);
+    mb.c(.93, .96, 1, MAT.SNOW); mb.box(-.68, -.7, -.02, .68, -.6, .3);
+    mb.c(tx, 0, tz, MAT.WINDOW);
+    mb.quad([-.5, -.5, .06], [.5, -.5, .06], [.5, .5, .06], [-.5, .5, .06], [0, 0], [1, 0], [1, 1], [0, 1]);
+    const nx = Math.sin(ry), nz = Math.cos(ry);
+    POINT_LIGHTS.push([cx + nx * 2.4, cy - .5, cz + nz * 2.4, 1.7, 1.0, .58, .25]);
+    GLOWS.push([cx + nx * .35, cy, cz + nz * .35, .75, .22, .12, .04, 0, 1, 0, 0, 0]);
+  };
+  windowAt(-2.3, 1.55, 3.12, 0, 1, 0); windowAt(2.3, 1.55, 3.12, 0, 1, 0);
+  windowAt(4.07, 1.55, 0, Math.PI / 2, 0, -1); windowAt(-4.07, 1.55, 0, -Math.PI / 2, 0, 1);
+  // 門廊：木柴堆、煤油燈、雪橇
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 6 - r % 2; k++) {
+    const x = -3.4 + k * .2 + (r % 2) * .1, y = .1 + r * .18;
+    mb.setT(x, y, 3.85, Math.PI / 2, 0, 0, 1); mb.c(.5, .33, .19, MAT.LOG); mb.cyl(-.3, .3, .09, 8, MAT.LOGEND);
+  }
+  mb.setT(1.15, 0, 3.75, 0, 0, 0, 1); mb.c(.12, .12, .13, MAT.METAL); mb.box(-.12, 0, -.12, .12, .06, .12); mb.box(-.12, .42, -.12, .12, .48, .12);
+  mb.c(1, .72, .35, MAT.EMISSIVE); mb.box(-.09, .06, -.09, .09, .42, .09);
+  mb.c(.12, .12, .13, MAT.METAL); mb.setT(1.15, .55, 3.75, 0, 0, 0, 1); mb.torus(.09, .012, 10, 4);
+  POINT_LIGHTS.push([1.15, .6, 4.1, 1.4, 1.0, .65, .3]);
+  GLOWS.push([1.15, .25, 3.75, .7, .9, .55, .2, 0, 1, 0, 3, 0]);
+  mb.setT(3.1, 0, 4.6, 0, -.5, 0, 1); mb.c(.6, .08, .07, MAT.PLANK);
+  mb.box(-.32, .22, -.6, .32, .27, .6); mb.c(.15, .15, .16, MAT.METAL); mb.box(-.3, 0, -.65, -.25, .22, .62); mb.box(.25, 0, -.65, .3, .22, .62);
+  mb.setT(3.1 + Math.sin(-.5) * .7, .25, 4.6 + Math.cos(-.5) * .7, Math.PI / 2, -.5, 0, 1); mb.cyl(-.3, .3, .05, 8);
+  // 屋簷燈串
+  for (let i = 0; i <= 28; i++) {
+    const f = i / 28, x = -4.5 + 9 * f, y = CABIN_EAVE - .28 - Math.sin(Math.PI * ((f * 4) % 1)) * .18;
+    const pal = [[1, .25, .2], [1, .75, .25], [.3, 1, .5], [.35, .6, 1], [1, .9, .7]][i % 5];
+    GLOWS.push([x, y, EAVE_Z + .35, .32, pal[0], pal[1], pal[2], i * 1.7, 1, 1, 2.2, 0]);
+  }
+  /* ---- 雪人 ---- */
+  const sx = 6.5, sz = 11, sy = ground(sx, sz);
+  mb.c(.95, .97, 1, MAT.SNOW);
+  for (const [y, r] of [[.5, .55], [1.25, .4], [1.82, .27]]) { mb.setT(sx, sy + y, sz, 0, 0, 0, 1); mb.sphere(r, 9, 14); }
+  mb.c(.05, .05, .06, MAT.DIFFUSE); for (const dx of [-.09, .09]) { mb.setT(sx + dx, sy + 1.9, sz + .24, 0, 0, 0, 1); mb.sphere(.035, 4, 6); }
+  mb.setT(sx, sy + 1.82, sz + .25, Math.PI / 2, 0, 0, 1); mb.c(.95, .45, .1, MAT.DIFFUSE); mb.cone(0, .28, .05, 8, 0, 0);
+  mb.setT(sx, sy + 1.56, sz, 0, 0, 0, 1); mb.c(.75, .08, .08, MAT.DIFFUSE); mb.torus(.3, .07, 16, 6);
+  mb.setT(sx, sy + 2.02, sz, 0, 0, 0, 1); mb.c(.08, .08, .09, MAT.DIFFUSE); mb.cyl(0, .06, .28, 14, MAT.DIFFUSE); mb.cyl(.06, .38, .18, 14, MAT.DIFFUSE);
+  mb.c(.3, .2, .12, MAT.BARK); mb.setT(sx + .5, sy + 1.4, sz, 0, 0, -1.0, 1); mb.cyl(0, .6, .025, 5); mb.setT(sx - .5, sy + 1.4, sz, 0, 0, 1.1, 1); mb.cyl(0, .6, .025, 5);
+  /* ---- 木柵欄 ---- */
+  mb.c(.36, .24, .15, MAT.PLANK);
+  let prev = null;
+  for (let a = -.55; a <= 1.25; a += .09) {
+    const x = Math.cos(a) * 22 - 4, z = Math.sin(a) * 22 + 2, y = ground(x, z);
+    mb.setT(x, y, z, 0, 0, 0, 1); mb.box(-.07, 0, -.07, .07, 1.2, .07);
+    mb.c(.93, .96, 1, MAT.SNOW); mb.box(-.09, 1.2, -.09, .09, 1.3, .09); mb.c(.36, .24, .15, MAT.PLANK);
+    if (prev) { const [px, py, pz] = prev, dx = x - px, dz = z - pz, L = Math.hypot(dx, dz), ry = Math.atan2(dx, dz);
+      for (const h of [.45, .95]) { mb.setT((x + px) / 2, (y + py) / 2 + h, (z + pz) / 2, 0, ry, 0, 1); mb.box(-.03, -.06, -L / 2, .03, .06, L / 2); } }
+    prev = [x, y, z];
+  }
+  /* ---- 裝飾聖誕樹（許願樹＋兩棵） ---- */
+  const decorate = (x, z, h, lightsN, alwaysOn, starOn) => {
+    const y = ground(x, z);
+    addTree(mb, x, y, z, h, 1);
+    // 金銀吊球
+    for (let i = 0; i < Math.round(h * 6); i++) {
+      const t = rnd(), yy = h * (.12 + .78 * t), rr = (.43 * (1 - yy / h) + .015) * h * .93, a = rnd() * 6.28;
+      mb.setT(x + Math.cos(a) * rr, y + yy - .12, z + Math.sin(a) * rr, 0, 0, 0, 1); const gold = rnd() > .45;
+      mb.c(gold ? .9 : .78, gold ? .66 : .8, gold ? .28 : .86, MAT.METAL); mb.sphere(.12 + rnd() * .06, 6, 10);
+    }
+    // 伯利恆之星
+    mb.setT(x, y + h + .45, z, 0, 0, 0, 1); mb.c(1, .82, .4, MAT.EMISSIVE);
+    const R1 = .55, R2 = .22, d = .09;
+    for (let i = 0; i < 10; i++) {
+      const a0 = i / 10 * 6.2832 + Math.PI / 2, a1 = (i + 1) / 10 * 6.2832 + Math.PI / 2, r0 = i % 2 ? R2 : R1, r1 = (i + 1) % 2 ? R2 : R1;
+      const p0 = [Math.cos(a0) * r0, Math.sin(a0) * r0], p1 = [Math.cos(a1) * r1, Math.sin(a1) * r1];
+      mb.tri([0, 0, d], [p0[0], p0[1], 0], [p1[0], p1[1], 0], [0, 0], [0, 0], [0, 0]);
+      mb.tri([0, 0, -d], [p1[0], p1[1], 0], [p0[0], p0[1], 0], [0, 0], [0, 0], [0, 0]);
+    }
+    const starGlow = GLOWS.length; GLOWS.push([x, y + h + .45, z, 1.5, .9, .65, .3, 0, starOn ? 1 : 0, 0, 1.5, 0]);
+    // 燈
+    const idx = [];
+    for (let i = 0; i < lightsN; i++) {
+      const t = (i + .5) / lightsN, yy = h * (.95 - .84 * Math.sqrt(1 - t) * 0 - .84 * (1 - Math.sqrt(t)) * 0) ;
+      const f = Math.sqrt(t), y2 = h * (.94 - .82 * f), rr = (.43 * (1 - y2 / h) + .02) * h * 1.0, a = t * 6.2832 * 13 + (rnd() - .5) * .5;
+      void yy;
+      const pal = [[1, .3, .25], [1, .78, .3], [.35, 1, .55], [.4, .65, 1], [1, .55, .85], [1, .95, .8]][i % 6];
+      idx.push(GLOWS.length);
+      GLOWS.push([x + Math.cos(a) * rr, y + y2, z + Math.sin(a) * rr, h > 9 ? .3 : .26, pal[0], pal[1], pal[2], rnd() * 6.28, alwaysOn ? 1 : 0, 0, 1.5 + rnd() * 2, 0]);
+    }
+    return { idx, starGlow, top: [x, y + h + .45, z] };
+  };
+  const wish = decorate(WT[0], WT[2], WT_H, GOAL, false, false);
+  wishLights = wish.idx; WISH_STAR = wish.starGlow; WISH_TOP = wish.top;
+  decorate(-14, 11, 6.5, 70, true, true);
+  decorate(-9, -17, 7.5, 80, true, true);
+  // 許願樹的光（依點亮比例調整）
+  WISH_PL = POINT_LIGHTS.length; POINT_LIGHTS.push([WT[0], WT[1] + 3.5, WT[2], .3, 1, .7, .55]);
+  POINT_LIGHTS.push([-14, 3, 11, 1.1, 1, .7, .5]);
+  // 點亮順序（固定亂數，讓燈分散在整棵樹）
+  wishOrder = wishLights.map((_, i) => i);
+  for (let i = wishOrder.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [wishOrder[i], wishOrder[j]] = [wishOrder[j], wishOrder[i]]; }
+  return mb;
+}
+let WISH_STAR = 0, WISH_TOP = [0, 0, 0], WISH_PL = 0;
+
+function buildTreeInstances() {
+  const PATH = []; const tmp = new Float32Array(6); for (let i = 0; i < 400; i++) { tourAt(i / 400 * tourLen, tmp); PATH.push(tmp[0], tmp[2]); }
+  const list = [];
+  const ok = (x, z) => { const r = Math.hypot(x, z); if (r < 13) return false; if (Math.hypot(x - WT[0], z - WT[2]) < 7) return false; if (Math.hypot(x + 14, z - 11) < 5 || Math.hypot(x + 9, z + 17) < 5) return false; if (x > -4 && x < 5 && z > 3 && z < 45) return false; for (let i = 0; i < PATH.length; i += 2) if (Math.hypot(x - PATH[i], z - PATH[i + 1]) < 8) return false; return true; };
+  let tries = 0;
+  while (list.length < 330 && tries < 6000) {
+    tries++;
+    const ring = rnd() < .35, r = ring ? 140 + rnd() * 160 : 18 + Math.pow(rnd(), .7) * 130, a = rnd() * 6.2832;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (!ok(x, z)) continue;
+    const h = (ring ? 9 : 6) + rnd() * (ring ? 10 : 9);
+    list.push(x, ground(x, z) - .2, z, h, rnd() * 6.28, (rnd() - .5) * .5, 0, 0);
+  }
+  return new Float32Array(list);
+}
+
+/* ================= 著色器 ================= */
+const NOISE = `
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+`;
+const LIT_VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in float aM; layout(location=4) in vec2 aUV;
+layout(location=5) in vec4 aI; layout(location=6) in vec4 aI2;
+uniform mat4 uVP; uniform float uTime;
+out vec3 vP; out vec3 vN; out vec3 vC; out float vM; out vec2 vUV; out vec3 vLP;
+void main(){
+  float c=cos(aI2.x), s=sin(aI2.x);
+  vec3 p=aP*aI.w; p=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+aI.xyz;
+  vec3 n=vec3(c*aN.x+s*aN.z,aN.y,-s*aN.x+c*aN.z);
+  if(aM>5.5&&aM<6.5&&aI.w>1.5){ p.x+=sin(uTime*.6+aI.x*.37)*aP.y*aP.y*.12; }
+  vP=p; vN=n; vC=aM>6.5&&aM<7.5?aC:aC*(1.+aI2.y); vM=aM; vUV=aUV; vLP=(aM>5.5&&aM<6.5)?aP*aI.w:aP;
+  gl_Position=uVP*vec4(p,1.);
+}`;
+const LIT_FS = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; in vec3 vC; in float vM; in vec2 vUV; in vec3 vLP;
+uniform vec3 uCam; uniform float uTime; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform vec3 uSky; uniform vec3 uGnd;
+uniform vec4 uPL[10]; uniform vec3 uPC[10]; uniform int uPN; uniform vec3 uFogC; uniform float uFogD; uniform float uExpo;
+out vec4 o;
+${NOISE}
+vec3 skyAt(vec3 d){ vec3 c=mix(vec3(.026,.04,.078),vec3(.003,.005,.015),clamp(d.y,0.,1.)); c+=vec3(.8,.85,1.)*pow(max(dot(d,uMoonDir),0.),300.)*3.; return c; }
+vec3 interior(vec3 N, vec3 T, vec2 uv){
+  vec3 B=cross(N,T); vec3 vin=normalize(vP-uCam);
+  vec3 rd=vec3(dot(vin,T),dot(vin,B),dot(vin,-N)); rd.z=max(rd.z,.05);
+  vec3 ro=vec3((uv.x-.5)*1.,.95+uv.y*1.05,0.);
+  float tx=rd.x>0.?(2.-ro.x)/rd.x:(-2.-ro.x)/rd.x; float ty=rd.y>0.?(2.6-ro.y)/rd.y:(-ro.y)/rd.y; float tz=4./rd.z;
+  float t=min(tx,min(ty,tz)); vec3 h=ro+rd*t; vec3 col;
+  float fl=.55+.45*sin(uTime*9.)*sin(uTime*13.+1.)*.5+.25*vn(vec2(uTime*4.,1.));
+  if(t==tz){
+    col=vec3(.42,.24,.12)*(.7+.3*step(.5,fract(h.y*2.6)))*(.8+.2*vn(h.xy*8.));
+    vec2 fp=h.xy-vec2(-.2,0.);
+    if(abs(fp.x)<.75&&fp.y<1.15){ col=vec3(.32,.3,.3)*(.6+.4*h21(floor(fp*6.)));
+      if(abs(fp.x)<.42&&fp.y<.75){ float fy=fp.y/.75; float fire=fbm(vec2(fp.x*5.,fp.y*3.-uTime*3.))*(1.-fy)*1.6-fy*.4; col=mix(vec3(.05,.02,.01),vec3(1.6,.55,.12)*(1.2+fl*.4),smoothstep(.25,.7,fire)); col+=vec3(1.,.8,.3)*smoothstep(.75,1.,fire)*1.4; } }
+    if(fp.y>1.15&&fp.y<1.22&&abs(fp.x)<.95) col=vec3(.25,.13,.07);
+    vec2 tp=h.xy-vec2(1.35,0.); float tw=(1.95-tp.y)*.42;
+    if(tp.y>.3&&tp.y<1.95&&abs(tp.x)<tw){ col=vec3(.03,.18,.08)*(.7+.3*vn(tp*20.)); vec2 g=floor(tp*vec2(9.,11.)); float k=h21(g); if(k>.72){ vec2 f=fract(tp*vec2(9.,11.))-.5; col+=mix(vec3(1.,.3,.2),vec3(1.,.85,.3),k)*exp(-dot(f,f)*30.)*(.6+.4*sin(uTime*2.+k*30.))*2.; } }
+    if(tp.y<.3&&abs(tp.x)<.55){ col=mix(vec3(.7,.08,.08),vec3(.1,.4,.2),step(0.,tp.x))*(.8+.2*step(.5,fract(tp.x*6.))); }
+  } else if(t==ty){ col=rd.y<0.?vec3(.35,.2,.1)*(.75+.25*step(.5,fract(h.x*3.))):vec3(.22,.13,.08); }
+  else { col=vec3(.4,.23,.12)*(.75+.25*step(.5,fract(h.y*2.6))); if(h.y<.8&&abs(h.z-2.)<.6) col=vec3(.3,.15,.08); }
+  float fireD=length(h-vec3(-.2,.4,4.)); float lampD=length(h-vec3(0.,2.3,2.));
+  vec3 light=vec3(1.,.62,.32)*(.35+1.4*fl/(1.+fireD*fireD*.4))+vec3(1.,.8,.5)*1.2/(1.+lampD*lampD*.6);
+  col*=light;
+  if(abs(h.x)<.12&&h.y>2.1&&abs(h.z-2.)<.12) col+=vec3(3.,2.,1.);
+  vec2 q=abs(uv-.5); float mull=step(q.x,.025)+step(q.y,.025)+step(.47,max(q.x,q.y));
+  col=mix(col,vec3(.12,.07,.04),clamp(mull,0.,1.));
+  float frost=smoothstep(.25,.5,length(q)*1.1+fbm(uv*9.)*.25-.2); col=mix(col,vec3(.75,.82,.95)*.6,frost*.55);
+  return col;
+}
+void main(){
+  vec3 N=normalize(vN); vec3 V=normalize(uCam-vP); float dist=length(uCam-vP);
+  vec3 alb=vC; vec3 emis=vec3(0.); float sss=0.; float spAmt=0.; float spPow=16.; float glint=0.;
+  int m=int(vM+.5);
+  if(m==0||m==5){
+    vec3 pp=m==0?vec3(vP.x,0.,vP.z):vLP*3.;
+    N=normalize(N+vec3(vn(vP.xz*1.7)-.5,0.,vn(vP.zx*1.9+7.)-.5)*(m==0?.35:.2));
+    alb=vec3(.86,.9,.97); sss=1.; spAmt=.12; spPow=24.; glint=1.;
+    if(m==0&&vP.z>3.4&&vP.z<42.){ float px=1.6*sin(vP.z*.09); float k=floor(vP.z/.75); float off=mod(k,2.)<1.?-.17:.17;
+      vec2 lp=vec2(vP.x-px-off,(fract(vP.z/.75)-.5)*.75); float e=length(lp*vec2(1./.09,1./.15)); if(e<1.){ alb*=.72; N=normalize(N+vec3(-lp.x*3.,0.,-lp.y*2.)); } }
+  } else if(m==2){
+    float g=fbm(vec2(vUV.x*1.2,vUV.y*14.)); float st=sin(vUV.y*90.+g*7.)*.5+.5; alb=vC*(.72+.28*st)*(.75+.5*g); spAmt=.03;
+    float knot=smoothstep(.9,.95,vn(vec2(vUV.x*3.,vUV.y*6.))); alb*=1.-knot*.4;
+    if(N.y>.55){ float sn=smoothstep(.55,.85,N.y+fbm(vP.xz*4.)*.25); alb=mix(alb,vec3(.88,.92,.98),sn); sss=sn; }
+  } else if(m==3){
+    float r=length(vUV); float rings=sin(r*55.+fbm(vUV*4.)*5.)*.5+.5;
+    alb=mix(vec3(.62,.42,.22),vec3(.82,.62,.36),rings)*(.85+.15*vn(vUV*30.)); alb=mix(alb,vec3(.3,.18,.1),smoothstep(.82,.95,r));
+    float crack=smoothstep(.02,0.,abs(fract(atan(vUV.y,vUV.x)*.477+.1)-.5)-.48)*step(.15,r); alb*=1.-crack*.5;
+  } else if(m==4){
+    vec2 p=vUV*vec2(2.2,3.2); float row=floor(p.y); p.x+=row*.5; vec2 cl=floor(p), f=fract(p);
+    float e=min(min(f.x,1.-f.x),min(f.y,1.-f.y)); float mort=smoothstep(.03,.09,e+fbm(vUV*8.)*.05);
+    alb=mix(vec3(.38,.37,.36),vC*(.55+.6*h21(cl))*(.8+.3*fbm(vUV*6.)),mort);
+    if(N.y>.6){ alb=vec3(.9,.93,.98); sss=1.; }
+  } else if(m==6){
+    float nd=fbm(vLP.xz*3.+vLP.y*4.); alb=vC*(.6+.7*nd);
+    float sn=smoothstep(.66,.92,N.y+(vn(vP.xz*2.3+vP.y*1.7)-.5)*.6)*.9;
+    alb=mix(alb,vec3(.86,.9,.97),sn); sss=sn; glint=sn*.6; spAmt=sn*.1;
+  } else if(m==7){
+    vec3 T=normalize(vC); emis=interior(N,T,vUV)*.55; alb=vec3(0.);
+    float fr=pow(1.-max(dot(N,V),0.),4.); emis+=skyAt(reflect(-V,N))*fr*.6;
+  } else if(m==8){
+    emis=vC*(2.2+.3*sin(uTime*7.+vP.x)*.3); alb=vec3(0.);
+  } else if(m==9){
+    float fr=.15+.85*pow(1.-max(dot(N,V),0.),3.); alb=vec3(.03,.05,.07);
+    emis=mix(vec3(.12,.2,.3)*.7,skyAt(reflect(-V,N))*1.3,fr); spAmt=2.5; spPow=90.;
+  } else if(m==10){
+    float pl=fract(vUV.x*4.5); float g=fbm(vec2(vUV.x*25.,vUV.y*2.5)); alb=vC*(.75+.35*g)*(1.-smoothstep(.9,1.,pl)*.6); spAmt=.03;
+  } else if(m==11){
+    float ridge=fbm(vP.xz*.007+vec2(0.,vP.y*.009)); float sn=smoothstep(.25,.75,vP.y/300.+ridge*.55-.1+N.y*.3); alb=mix(vec3(.05,.065,.085),vec3(.62,.7,.86),sn)*(.8+.4*fbm(vP.xz*.02));
+  } else if(m==12){
+    alb=vC*.18; spAmt=4.; spPow=70.; float fr=pow(1.-max(dot(N,V),0.),2.); emis=vC*(skyAt(reflect(-V,N))*7.+.06+fr*.25);
+  } else if(m==13){
+    alb=vC*(.6+.6*fbm(vec2(vLP.y*40.,atan(vLP.z,vLP.x)*3.)));
+  }
+  vec3 L=uMoonDir; float nl=max(dot(N,L),0.);
+  vec3 dif=uMoonCol*nl+mix(uGnd,uSky,N.y*.5+.5);
+  dif+=sss*uMoonCol*vec3(.55,.75,1.)*.35*max(dot(N,L)+.6,0.);
+  vec3 spc=uMoonCol*pow(max(dot(reflect(-L,N),V),0.),spPow)*spAmt;
+  for(int i=0;i<10;i++){ if(i>=uPN) break; vec3 d=uPL[i].xyz-vP; float d2=dot(d,d); vec3 l=d*inversesqrt(d2); float a=uPL[i].w/(1.+d2*.35);
+    dif+=uPC[i]*a*(max(dot(N,l),0.)*.85+.15+sss*.25); spc+=uPC[i]*a*pow(max(dot(reflect(-l,N),V),0.),spPow)*spAmt; }
+  vec3 col=alb*dif+spc+emis;
+  if(glint>0.){ vec3 gp=floor(vP*26.); float hh=h31(gp); if(hh>.985){ float tw=.5+.5*sin(uTime*3.+hh*90.); float vf=pow(max(dot(reflect(-V,N),normalize(L+V)),0.),2.)+.25;
+    col+=vec3(.85,.92,1.)*tw*vf*glint*2.4*smoothstep(28.,2.,dist); } }
+  float fog=1.-exp(-dist*uFogD); fog*=fog>0.?1.:0.;
+  col=mix(col,uFogC,clamp(fog,0.,1.)*(m==7?.6:1.));
+  col=aces(col*uExpo);
+  o=vec4(pow(col,vec3(1./2.2)),1.);
+}`;
+const SKY_VS = `#version 300 es
+layout(location=0) in vec2 aQ; out vec2 vQ; void main(){ vQ=aQ; gl_Position=vec4(aQ,1.,1.); }`;
+const SKY_FS = `#version 300 es
+precision highp float;
+in vec2 vQ; out vec4 o;
+uniform mat4 uInvVP; uniform vec3 uMoonDir; uniform float uTime; uniform vec3 uCam; uniform float uExpo;
+${NOISE}
+void main(){
+  vec4 a=uInvVP*vec4(vQ,1.,1.); vec3 d=normalize(a.xyz/a.w-uCam);
+  float y=d.y;
+  vec3 c=mix(vec3(.026,.04,.078),vec3(.002,.004,.013),pow(clamp(y,0.,1.),.38));
+  if(y<0.) c=vec3(.022,.034,.065);
+  vec2 sp=vec2(atan(d.z,d.x),asin(clamp(y,-1.,1.)));
+  vec3 mwN=normalize(vec3(.35,.3,.88)); float band=exp(-pow(dot(d,mwN)/.2,2.));
+  float hv=smoothstep(0.,.18,y);
+  float mw=band*fbm(sp*vec2(3.,6.)+3.)*hv;
+  c+=vec3(.1,.095,.13)*mw*mw*1.9;
+  c-=vec3(.035)*band*smoothstep(.52,.72,fbm(sp*vec2(7.,12.)))*hv;
+  vec3 g=d*240.; vec3 cl=floor(g); float h=h31(cl);
+  if(h>.985){ vec3 f=fract(g)-.5; float s=exp(-dot(f,f)*28.); float tw=.65+.35*sin(uTime*(1.+h*3.)+h*100.); c+=mix(vec3(.75,.85,1.),vec3(1.,.9,.75),fract(h*31.))*s*tw*(h-.985)*95.*hv*(1.+mw*3.); }
+  vec3 g2=d*70.; vec3 c2=floor(g2); float h2=h31(c2+3.1);
+  if(h2>.994){ vec3 f=fract(g2)-.5; float s=exp(-dot(f,f)*60.); c+=vec3(1.)*s*(h2-.994)*300.*hv*(.7+.3*sin(uTime*2.+h2*50.)); }
+  if(y>0.){
+    float az=atan(d.x,-d.z); float t=uTime*.035; float cur=0.;
+    for(int i=0;i<3;i++){ float fi=float(i);
+      float base=.1+fi*.045+.05*sin(az*1.4+t*2.+fi*2.);
+      float n=fbm(vec2(az*3.5+t*3.+fi*7.,fi*3.+t));
+      float dy=y-base; float rib=smoothstep(-.005,.025,dy)*exp(-max(dy,0.)*(5.5+fi*2.));
+      cur+=rib*n*n*(.55+.45*sin(az*24.+n*12.+t*6.)); }
+    float mask=smoothstep(1.9,.4,abs(az));
+    vec3 ac=mix(vec3(.12,1.,.5),vec3(.6,.22,.9),smoothstep(.13,.42,y));
+    c+=ac*cur*mask*.3;
+  }
+  float md=dot(d,uMoonDir);
+  float disc=smoothstep(.99952,.99962,md);
+  vec3 mdl=d-uMoonDir; float mare=fbm(mdl.xy*280.+mdl.z*200.);
+  c=mix(c,vec3(1.,.98,.92)*(1.9-mare*.65),disc);
+  c+=vec3(.55,.65,.9)*pow(max(md,0.),1200.)*.9+vec3(.3,.4,.62)*pow(max(md,0.),70.)*.16;
+  float ang=acos(clamp(md,-1.,1.)); c+=vec3(.5,.62,.85)*exp(-pow((ang-.38)/.03,2.))*.03;
+  c=aces(c*uExpo); o=vec4(pow(c,vec3(1./2.2)),1.);
+}`;
+const GLOW_VS = `#version 300 es
+layout(location=0) in vec2 aQ; layout(location=1) in vec4 aPos; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aEx;
+uniform mat4 uVP; uniform vec3 uCamR; uniform vec3 uCamU; uniform vec3 uCam; uniform float uTime; uniform float uFocal;
+out vec2 vQ; out vec3 vCol; out float vFog;
+void main(){
+  vec3 p=aPos.xyz+aEx.y*vec3(sin(uTime*1.3+aCol.w),0.,cos(uTime*1.1+aCol.w*1.7))*.07;
+  float dist=length(p-uCam); float on=aEx.x;
+  float size=aPos.w*mix(.38,1.,on); size=max(size,dist*3.2/uFocal);
+  vec3 wp=p+(uCamR*aQ.x+uCamU*aQ.y)*size;
+  float tw=aEx.z>0.?.72+.28*sin(uTime*aEx.z+aCol.w*6.):1.;
+  vCol=aCol.rgb*mix(.05,1.,on)*tw; vFog=exp(-dist*.006); vQ=aQ;
+  gl_Position=uVP*vec4(wp,1.);
+}`;
+const GLOW_FS = `#version 300 es
+precision mediump float;
+in vec2 vQ; in vec3 vCol; in float vFog; out vec4 o;
+void main(){ float d2=dot(vQ,vQ); if(d2>1.) discard; float a=exp(-d2*18.)*2.+exp(-d2*3.5)*.3; o=vec4(vCol*a*vFog,1.); }`;
+const PART_VS = `#version 300 es
+layout(location=0) in vec2 aQ; layout(location=1) in vec4 aB; layout(location=2) in vec4 aR;
+uniform mat4 uVP; uniform vec3 uCamR; uniform vec3 uCamU; uniform vec3 uCam; uniform float uTime; uniform vec3 uWind; uniform vec3 uSmoke;
+out vec2 vQ; out vec4 vCol;
+void main(){
+  vec3 p; float size; vec4 col;
+  if(aR.z<.5){
+    vec3 box=vec3(56.,34.,56.);
+    p=aB.xyz+vec3(uWind.x*uTime*(.7+aR.y*.6)+sin(uTime*.5+aR.x*6.)*.7,-uTime*(.55+aR.y*.9),uWind.z*uTime*(.7+aR.y*.6)+cos(uTime*.4+aR.x*5.)*.7);
+    p=mod(p-uCam+box*.5,box)-box*.5+uCam;
+    float dist=length(p-uCam); size=aB.w; float a=aR.w*smoothstep(.4,1.4,dist)*smoothstep(30.,14.,dist);
+    col=vec4(vec3(.78,.84,.95),a);
+  } else {
+    float life=fract(uTime*.055+aR.x);
+    p=uSmoke+vec3(life*4.+sin(life*6.+aR.x*9.)*.5,life*10.,sin(life*5.+aR.x*4.)*.6);
+    size=.35+life*2.6; col=vec4(vec3(.42,.45,.52),(1.-life)*smoothstep(0.,.08,life)*.2);
+  }
+  vQ=aQ; vCol=col; gl_Position=uVP*vec4(p+(uCamR*aQ.x+uCamU*aQ.y)*size,1.);
+}`;
+const PART_FS = `#version 300 es
+precision mediump float;
+in vec2 vQ; in vec4 vCol; out vec4 o;
+void main(){ float d=length(vQ); if(d>1.) discard; float a=vCol.a*smoothstep(1.,.2,d); o=vec4(vCol.rgb*a,a); }`;
+
+/* ================= WebGL 初始化（可在 context restored 時重建） ================= */
+let gl = null, R = null;
+const CPU = {};
+function prepareCPU() {
+  seed = 1225;
+  const st = buildStatic();
+  CPU.static = st.a.subarray(0, st.n * 12); CPU.staticN = st.n;
+  const tm = treeMesh(); CPU.tree = tm.a.subarray(0, tm.n * 12); CPU.treeN = tm.n;
+  CPU.treeInst = buildTreeInstances(); CPU.treeCount = CPU.treeInst.length / 8;
+  CPU.glow = new Float32Array(GLOWS.length * 12); GLOWS.forEach((g, i) => CPU.glow.set(g, i * 12)); CPU.glowCount = GLOWS.length;
+  const NS = 1600, NSM = 46; CPU.partCount = NS + NSM; CPU.part = new Float32Array(CPU.partCount * 8);
+  for (let i = 0; i < NS; i++) CPU.part.set([(rnd() - .5) * 56, (rnd() - .5) * 34, (rnd() - .5) * 56, .025 + rnd() * .05, rnd(), rnd(), 0, .5 + rnd() * .5], i * 8);
+  for (let i = 0; i < NSM; i++) CPU.part.set([0, 0, 0, 1, i / NSM, rnd(), 1, 1], (NS + i) * 8);
+  CPU.fx = new Float32Array(FX_MAX * 12);
+  // 點光源 uniform 陣列
+  CPU.pl = new Float32Array(10 * 4); CPU.pc = new Float32Array(10 * 3); CPU.pn = Math.min(10, POINT_LIGHTS.length);
+  POINT_LIGHTS.slice(0, 10).forEach((p, i) => { CPU.pl.set(p.slice(0, 4), i * 4); CPU.pc.set(p.slice(4, 7), i * 3); });
+}
+const FX_MAX = 140;
+
+function compile(vs, fs) {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name.replace(/\[0\]$/, "")] = gl.getUniformLocation(p, info.name); }
+  return { p, u };
+}
+function initGL() {
+  R = {};
+  R.lit = compile(LIT_VS, LIT_FS); R.sky = compile(SKY_VS, SKY_FS); R.glow = compile(GLOW_VS, GLOW_FS); R.part = compile(PART_VS, PART_FS);
+  const buf = (data, usage) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage || gl.STATIC_DRAW); return b; };
+  const meshAttrs = () => { const st = 48; gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, st, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, st, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, st, 24); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, st, 36); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, st, 40); };
+  R.vStatic = gl.createVertexArray(); gl.bindVertexArray(R.vStatic); buf(CPU.static); meshAttrs(); gl.disableVertexAttribArray(5); gl.disableVertexAttribArray(6);
+  R.vTree = gl.createVertexArray(); gl.bindVertexArray(R.vTree); buf(CPU.tree); meshAttrs(); buf(CPU.treeInst);
+  gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(5, 1);
+  gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(6, 1);
+  const quad = new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]);
+  R.vSky = gl.createVertexArray(); gl.bindVertexArray(R.vSky); buf(new Float32Array([-1, -1, 3, -1, -1, 3])); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+  const instVAO = (data, usage, attrs) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); buf(quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+    const b = buf(data, usage); const stride = attrs * 16; for (let k = 0; k < attrs; k++) { gl.enableVertexAttribArray(1 + k); gl.vertexAttribPointer(1 + k, 4, gl.FLOAT, false, stride, k * 16); gl.vertexAttribDivisor(1 + k, 1); } return [v, b]; };
+  [R.vGlow, R.bGlow] = instVAO(CPU.glow, gl.DYNAMIC_DRAW, 3);
+  [R.vPart] = instVAO(CPU.part, gl.STATIC_DRAW, 2);
+  [R.vFx, R.bFx] = instVAO(CPU.fx, gl.DYNAMIC_DRAW, 3);
+  gl.bindVertexArray(null);
+  glowDirty = true;
+}
+
+/* ================= 鏡頭導覽（展示模式） ================= */
+const KEYS = [
+  // 位置, 看向, 停留秒數
+  [[34, 9, 52], [0, 3.5, 0], 9],
+  [[9, 2.4, 17], [0, 2.4, 1], 9],
+  [[-1.2, 1.8, 7.2], [-2.3, 1.5, 3.1], 8],
+  [[7.5, 2.2, 19], [13.5, 5.5, 6.5], 9],
+  [[17.5, 1.4, 15], [13.5, 7.5, 6.5], 9],
+  [[24, 6, 4], [13.5, 6, 6.5], 8],
+  [[-6, 22, 38], [-20, 18, -120], 10],
+  [[-22, 4, 22], [-14, 4, 11], 8],
+  [[-10, 3, 18], [2.6, 6.5, -1.2], 8],
+];
+const keyT = []; let tourLen = 0; for (const k of KEYS) { keyT.push(tourLen); tourLen += k[2]; }
+const cam = new Float32Array(6); const tmp6 = new Float32Array(6);
+function catmull(p0, p1, p2, p3, t) { const t2 = t * t, t3 = t2 * t; return .5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3); }
+function tourAt(t, out) {
+  t = ((t % tourLen) + tourLen) % tourLen; let i = 0; while (i < KEYS.length - 1 && keyT[i + 1] <= t) i++;
+  const u = (t - keyT[i]) / KEYS[i][2], e = u * u * (3 - 2 * u), n = KEYS.length;
+  const A = KEYS[(i - 1 + n) % n], B = KEYS[i], Cc = KEYS[(i + 1) % n], D = KEYS[(i + 2) % n];
+  for (let k = 0; k < 3; k++) { out[k] = catmull(A[0][k], B[0][k], Cc[0][k], D[0][k], e); out[3 + k] = B[1][k] + (Cc[1][k] - B[1][k]) * e; }
+}
+const TREEVIEW = [WT[0] - 4, 3.2, WT[2] + 14, WT[0], 6.2, WT[2]];
+let override = 0, overrideTarget = 0;
+const POI = [
+  [0, 2.5, 0, "聖誕小木屋 Christmas Cabin"], [-2.3, 1.5, 3.1, "溫暖壁爐 Warm Hearth"], [13.5, 6, 6.5, "許願樹 Wishing Tree"],
+  [6.5, 1.5, 11, "雪人 Snowman"], [-14, 4, 11, "聖誕樹 Christmas Tree"], [-20, 18, -120, "北極光 Aurora"], [2.6, 6.5, -1.2, "石砌煙囪 Chimney"]
+];
+
+/* ================= 流星點燈特效 ================= */
+const fxState = { active: false, t: 0, sx: 0, sy: 0, sz: 0, ex: 0, ey: 0, ez: 0, light: -1, burst: 0 };
+const trail = new Float32Array(40 * 3); const sparks = new Float32Array(80 * 6);
+const queue = [];
+function launchStar(lightGlowIndex) {
+  const g = lightGlowIndex * 12; fxState.ex = CPU.glow[g]; fxState.ey = CPU.glow[g + 1]; fxState.ez = CPU.glow[g + 2];
+  fxState.sx = fxState.ex - 40; fxState.sy = fxState.ey + 55; fxState.sz = fxState.ez - 60; fxState.t = 0; fxState.active = true; fxState.light = lightGlowIndex; fxState.burst = -1;
+  for (let i = 0; i < 40; i++) { trail[i * 3] = fxState.sx; trail[i * 3 + 1] = fxState.sy; trail[i * 3 + 2] = fxState.sz; }
+}
+function updateFx(dt) {
+  const F = CPU.fx; F.fill(0);
+  if (!fxState.active) return false;
+  fxState.t += dt;
+  const T = 2.6, u = Math.min(1, fxState.t / T), e = 1 - Math.pow(1 - u, 3);
+  if (u < 1) {
+    const x = fxState.sx + (fxState.ex - fxState.sx) * e, y = fxState.sy + (fxState.ey - fxState.sy) * e + Math.sin(e * Math.PI) * 8, z = fxState.sz + (fxState.ez - fxState.sz) * e;
+    trail.copyWithin(3, 0, 117); trail[0] = x; trail[1] = y; trail[2] = z;
+    for (let i = 0; i < 40; i++) { const o = i * 12, k = 1 - i / 40; F[o] = trail[i * 3]; F[o + 1] = trail[i * 3 + 1]; F[o + 2] = trail[i * 3 + 2]; F[o + 3] = (i === 0 ? 1.4 : .55) * k;
+      F[o + 4] = 1; F[o + 5] = .85 - .2 * (1 - k); F[o + 6] = .5 + .4 * k; F[o + 7] = i; F[o + 8] = 1; }
+  } else {
+    if (fxState.burst < 0) { fxState.burst = 0; setLightOn(fxState.light, true); for (let i = 0; i < 80; i++) { const a = rnd() * 6.28, b = rnd() * 3.14, s = 1.5 + rnd() * 4;
+      sparks[i * 6] = fxState.ex; sparks[i * 6 + 1] = fxState.ey; sparks[i * 6 + 2] = fxState.ez; sparks[i * 6 + 3] = Math.cos(a) * Math.sin(b) * s; sparks[i * 6 + 4] = Math.cos(b) * s + 1; sparks[i * 6 + 5] = Math.sin(a) * Math.sin(b) * s; } }
+    fxState.burst += dt; const life = 1 - fxState.burst / 1.6;
+    if (life <= 0) { fxState.active = false; return true; }
+    for (let i = 0; i < 80; i++) { const s = i * 6; sparks[s + 4] -= 3 * dt; sparks[s] += sparks[s + 3] * dt; sparks[s + 1] += sparks[s + 4] * dt; sparks[s + 2] += sparks[s + 5] * dt;
+      const o = i * 12; F[o] = sparks[s]; F[o + 1] = sparks[s + 1]; F[o + 2] = sparks[s + 2]; F[o + 3] = .22 * life; F[o + 4] = 1; F[o + 5] = .8 + .2 * (i % 2); F[o + 6] = .45 + .5 * (i % 3 === 0); F[o + 7] = i; F[o + 8] = 1; F[o + 10] = 9; }
+  }
+  return true;
+}
+
+/* ================= 許願樹燈的狀態 ================= */
+let litShown = 0, glowDirty = false;
+function setLightOn(glowIndex, on) { CPU.glow[glowIndex * 12 + 8] = on ? 1 : 0; glowDirty = true; }
+function applyLit(n, animate, names) {
+  const target = Math.min(n, wishLights.length);
+  if (!animate || target <= litShown) {
+    for (let k = 0; k < wishLights.length; k++) CPU.glow[wishLights[wishOrder[k]] * 12 + 8] = k < target ? 1 : 0;
+    glowDirty = true; litShown = target;
+  } else {
+    for (let k = litShown; k < target; k++) queue.push([wishLights[wishOrder[k]], names && names[target - 1 - k] ? names[target - 1 - k] : null]);
+    litShown = target;
+  }
+  CPU.glow[WISH_STAR * 12 + 8] = n >= GOAL ? 1 : 0; glowDirty = true;
+  CPU.pl[WISH_PL * 4 + 3] = .3 + 2.6 * Math.min(1, n / GOAL);
+}
+
+/* ================= 主迴圈 ================= */
+const VP = new Float32Array(16), V = new Float32Array(16), P = new Float32Array(16), IVP = new Float32Array(16);
+const moon = (() => { const d = [-.45, .5, -.74]; const l = Math.hypot(...d); return new Float32Array([d[0] / l, d[1] / l, d[2] / l]); })();
+const camR = new Float32Array(3), camU = new Float32Array(3), wind = new Float32Array([1.2, 0, .5]), smoke = new Float32Array([2.6, 7.9, -1.2]);
+let running = false, last = 0, tourClock = +((location.hash.match(/t=(\d+)/) || [0, 0])[1]), scale = .75, frameAcc = 0, frameN = 0, nextEvent = 0, started = 0;
+let focal = 1;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(320, Math.round(innerWidth * dpr * scale)), h = Math.max(200, Math.round(innerHeight * dpr * scale));
+  const maxW = 1920; const k = w > maxW ? maxW / w : 1;
+  canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+}
+function frame(now) {
+  if (!running) return;
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
+  const time = (now - started) / 1000;
+  // 動態解析度
+  frameAcc += dt; frameN++;
+  if (frameN >= 90) { const avg = frameAcc / frameN; frameAcc = 0; frameN = 0;
+    if (avg > .026 && scale > .45) { scale = Math.max(.45, scale - .1); resize(); } else if (avg < .015 && scale < 1) { scale = Math.min(1, scale + .05); resize(); } }
+  // 有新燈：鏡頭轉向許願樹，流星飛過去點燈
+  if (!fxState.active && queue.length && now > nextEvent) { const [gi, nm] = queue.shift(); launchStar(gi); overrideTarget = 1; nextEvent = now + 3800; if (nm) showToast(nm); }
+  if (!fxState.active && !queue.length) overrideTarget = 0;
+  override += (overrideTarget - override) * Math.min(1, dt * .9);
+  tourClock += dt * (1 - override * .9);
+  tourAt(tourClock, cam);
+  if (override > .001) for (let k = 0; k < 6; k++) cam[k] += (TREEVIEW[k] - cam[k]) * override;
+  const ex = cam[0], ey = Math.max(cam[1], ground(cam[0], cam[2]) + 1.2), ez = cam[2];
+  lookAt(V, ex, ey, ez, cam[3], cam[4], cam[5]);
+  const asp = canvas.width / canvas.height, fov = asp < 1 ? 1.15 : .95;
+  persp(P, fov, asp, .1, 2600); mul(VP, P, V); inv(IVP, VP);
+  focal = canvas.height / (2 * Math.tan(fov / 2));
+  camR[0] = V[0]; camR[1] = V[4]; camR[2] = V[8]; camU[0] = V[1]; camU[1] = V[5]; camU[2] = V[9];
+  const fxOn = updateFx(dt);
+  if (glowDirty) { gl.bindBuffer(gl.ARRAY_BUFFER, R.bGlow); gl.bufferSubData(gl.ARRAY_BUFFER, 0, CPU.glow); glowDirty = false; }
+  if (fxOn) { gl.bindBuffer(gl.ARRAY_BUFFER, R.bFx); gl.bufferSubData(gl.ARRAY_BUFFER, 0, CPU.fx); }
+
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(.02, .03, .06, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const expo = .95;
+  // 天空
+  gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND);
+  gl.useProgram(R.sky.p); gl.uniformMatrix4fv(R.sky.u.uInvVP, false, IVP); gl.uniform3fv(R.sky.u.uMoonDir, moon); gl.uniform1f(R.sky.u.uTime, time); gl.uniform3f(R.sky.u.uCam, ex, ey, ez); gl.uniform1f(R.sky.u.uExpo, expo);
+  gl.bindVertexArray(R.vSky); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // 不透明物件
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.disable(gl.CULL_FACE);
+  const L = R.lit, u = L.u; gl.useProgram(L.p);
+  gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform1f(u.uTime, time); gl.uniform3f(u.uCam, ex, ey, ez); gl.uniform3fv(u.uMoonDir, moon);
+  gl.uniform3f(u.uMoonCol, .2, .25, .42); gl.uniform3f(u.uSky, .028, .04, .085); gl.uniform3f(u.uGnd, .01, .013, .022);
+  gl.uniform4fv(u.uPL, CPU.pl); gl.uniform3fv(u.uPC, CPU.pc); gl.uniform1i(u.uPN, CPU.pn); gl.uniform3f(u.uFogC, .022, .034, .065); gl.uniform1f(u.uFogD, .0011); gl.uniform1f(u.uExpo, expo);
+  gl.bindVertexArray(R.vStatic); gl.vertexAttrib4f(5, 0, 0, 0, 1); gl.vertexAttrib4f(6, 0, 0, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, CPU.staticN);
+  gl.bindVertexArray(R.vTree); gl.drawArraysInstanced(gl.TRIANGLES, 0, CPU.treeN, CPU.treeCount);
+  // 半透明：煙與雪
+  gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const Pp = R.part; gl.useProgram(Pp.p);
+  gl.uniformMatrix4fv(Pp.u.uVP, false, VP); gl.uniform3fv(Pp.u.uCamR, camR); gl.uniform3fv(Pp.u.uCamU, camU); gl.uniform3f(Pp.u.uCam, ex, ey, ez); gl.uniform1f(Pp.u.uTime, time); gl.uniform3fv(Pp.u.uWind, wind); gl.uniform3fv(Pp.u.uSmoke, smoke);
+  gl.bindVertexArray(R.vPart); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, CPU.partCount);
+  // 發光：燈、星星、流星
+  gl.blendFunc(gl.ONE, gl.ONE);
+  const G = R.glow; gl.useProgram(G.p);
+  gl.uniformMatrix4fv(G.u.uVP, false, VP); gl.uniform3fv(G.u.uCamR, camR); gl.uniform3fv(G.u.uCamU, camU); gl.uniform3f(G.u.uCam, ex, ey, ez); gl.uniform1f(G.u.uTime, time); gl.uniform1f(G.u.uFocal, focal);
+  gl.bindVertexArray(R.vGlow); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, CPU.glowCount);
+  if (fxOn) { gl.bindVertexArray(R.vFx); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, FX_MAX); }
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  // 畫面焦點名稱（只記錄索引，文字由 HUD 計時器更新）
+  let best = 1e9, bi = 0; for (let i = 0; i < POI.length; i++) { const dx = POI[i][0] - cam[3], dy = POI[i][1] - cam[4], dz = POI[i][2] - cam[5], d = dx * dx + dy * dy + dz * dz; if (d < best) { best = d; bi = i; } }
+  focusIndex = bi;
+}
+let focusIndex = 0;
+
+/* ================= HUD ================= */
+function showToast(name) { const t = document.createElement("div"); t.className = "toast"; t.textContent = "✦ " + name + " 點亮了一顆燈！"; $("#fx").appendChild(t); setTimeout(() => t.remove(), 6200); }
+function hudTick() {
+  const now = new Date(), eve = new Date(now.getFullYear(), 11, 24, 18, 0, 0);
+  let ms = eve - now;
+  $("#cd").textContent = ms > 0 ? `${Math.floor(ms / 86400000)} 天 ${String(Math.floor(ms / 3600000) % 24).padStart(2, "0")}:${String(Math.floor(ms / 60000) % 60).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}` : (now.getMonth() === 11 && now.getDate() <= 25 ? "平安夜快樂！Merry Christmas" : "明年平安夜見！");
+  const t = now.getTime() / 60000; $("#wx").textContent = `氣溫 ${(-6 + Math.sin(t / 37) * 1.5).toFixed(1)}°C　風速 ${(2.4 + Math.sin(t / 7) * .8).toFixed(1)} m/s`;
+  $("#focus").textContent = POI[focusIndex][3];
+}
+function setHud(n, recent) {
+  $("#lit").textContent = n; $("#bar").style.width = Math.min(100, n / GOAL * 100) + "%";
+  if (recent) $("#recent").innerHTML = recent.length ? recent.slice(0, 4).map((r) => `<div>✦ ${esc(r.cls)} 班 ${esc(r.name)}<em>${ago(r.at)}</em></div>`).join("") : "<div>還沒有人點燈，快來當第一位！</div>";
+}
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function ago(iso) { const s = Math.max(0, (Date.now() - new Date(iso)) / 1000); return s < 60 ? "剛剛" : s < 3600 ? Math.floor(s / 60) + " 分鐘前" : s < 86400 ? Math.floor(s / 3600) + " 小時前" : Math.floor(s / 86400) + " 天前"; }
+
+/* ================= 讀取試算表 ================= */
+let firstLoad = true, lastN = 0, goalCelebrated = false;
+function onStats(n, recent) {
+  const names = (recent || []).map((r) => `${r.cls} 班 ${r.name}`);
+  applyLit(n, !firstLoad, names);
+  setHud(n, recent);
+  if (!firstLoad && n >= GOAL && lastN < GOAL && !goalCelebrated) { goalCelebrated = true; setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = "<div>目標達成！<small>全校一起點亮了許願樹</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
+  firstLoad = false; lastN = n;
+}
+async function load() {
+  try {
+    const r = await fetch(C.sheetUrl + "?action=stats&t=" + Date.now(), { cache: "no-store" });
+    const d = await r.json(); if (typeof d.lit !== "number") throw new Error("試算表程式尚未更新");
+    onStats(d.lit, d.recent); $("#status").textContent = "最後更新 " + new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
+  } catch (e) { $("#status").textContent = "暫時讀不到資料，稍後自動重試"; }
+}
+function demo() {
+  const nm = ["示範同學", "王○明", "陳○美", "林○華", "張○", "李○恩"]; let n = Math.round(GOAL * .45); const rec = [];
+  onStats(n, []); $("#status").textContent = "示範模式（數字是假的）";
+  setInterval(() => { const add = 1 + Math.floor(Math.random() * 2); for (let i = 0; i < add; i++) rec.unshift({ cls: String(201 + Math.floor(Math.random() * 12)), name: nm[Math.floor(Math.random() * nm.length)], at: new Date().toISOString() }); n += add; onStats(n, rec.slice(0, 6)); }, /fast/.test(location.hash) ? 3000 : 14000);
+}
+
+/* ================= 啟動 ================= */
+function fail(text) { const m = $("#msg"); m.hidden = false; m.innerHTML = text; $("#cover").hidden = true; }
+function start() {
+  if (running) return;
+  $("#cover").hidden = true; $("#hud").hidden = false;
+  running = true; last = 0; started = performance.now(); requestAnimationFrame(frame);
+}
+function boot() {
+  gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
+  if (!gl) {
+    fail('這台裝置的瀏覽器不支援 WebGL2，無法顯示 3D 平安夜場景。<br>8 秒後自動切換到 <a href="tree.html">平面版全校聖誕樹</a>。');
+    setTimeout(() => { location.href = "tree.html"; }, 8000); return;
+  }
+  try { prepareCPU(); initGL(); } catch (e) { console.error(e); fail("3D 場景載入失敗：" + esc(e.message || e) + '<br><a href="tree.html">改看平面版全校聖誕樹</a>'); return; }
+  resize(); addEventListener("resize", resize);
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); running = false; $("#status").textContent = "畫面重新載入中⋯"; });
+  canvas.addEventListener("webglcontextrestored", () => { try { initGL(); running = false; start(); } catch (e) { fail("畫面無法恢復，請重新整理頁面。"); } });
+  $("#goalN").textContent = GOAL; $("#eventName").textContent = (C.eventName || "SWSH") + "・平安夜";
+  const url = C.gameUrl || location.href.replace(/xmas3d\.html.*$/, "");
+  try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("#qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (e) {}
+  if (DEMO || !C.sheetUrl) demo(); else { load(); setInterval(load, 20000); }
+  hudTick(); setInterval(hudTick, 1000);
+  $("#enter").addEventListener("click", start);
+  let left = 5; const auto = setInterval(() => { left--; $("#auto").textContent = left > 0 ? left + " 秒後自動進入" : ""; if (left <= 0) { clearInterval(auto); start(); } }, 1000);
+}
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+boot();
+})();
+</script>
+</body>
+</html>

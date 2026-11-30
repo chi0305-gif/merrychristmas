@@ -20,3 +20,12 @@ for t2, code in ((tag, cfg), ('<script src="vendor/qrcode.js"></script>', qr)):
 for ext in ("html", "txt"):
     (root / "dist" / f"tree.{ext}").write_text(tree, encoding="utf-8")
 print("built tree", len(tree), "chars")
+
+# 3D 平安夜場景（xmas3d.html）：合併成單一檔案
+x3 = (root / "xmas3d.html").read_text(encoding="utf-8")
+for t2, code in ((tag, cfg), ('<script src="vendor/qrcode.js"></script>', qr)):
+    assert t2 in x3
+    x3 = x3.replace(t2, "<script>\n" + code + "\n</script>")
+for ext in ("html", "txt"):
+    (root / "dist" / f"xmas3d.{ext}").write_text(x3, encoding="utf-8")
+print("built xmas3d", len(x3), "chars")

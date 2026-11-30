@@ -26,3 +26,10 @@
 - 每位學生完賽就點亮一顆燈，每 15 秒自動更新；目標燈數在 `config.js` 的 `treeGoal`。
 - 名單只顯示遮住中間字的姓名（王○明）。網址加 `#demo` 可看示範畫面。
 - 需要新版 Apps Script（有 `?action=stats` 統計功能）。
+
+## 3D 平安夜許願樹（xmas3d.html）— 第一階段
+- 圖書館智慧電視用：`https://chi0305-gif.github.io/merrychristmas/xmas3d.html`
+- WebGL2 即時 3D（不使用任何外部程式庫、圖片或字型），唯一的連線是讀取 Google 試算表的燈數。
+- 開啟後 5 秒自動進入，鏡頭自動巡航；有新同學完賽時，流星飛向許願樹點亮一顆燈。
+- 不支援 WebGL2 的裝置會在 8 秒後自動改開 tree.html（平面版）。
+- 網址加 `#demo` 看示範（燈數是假的），`#demo,fast` 每 3 秒點一顆燈。
