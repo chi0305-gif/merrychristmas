@@ -826,7 +826,7 @@ function updateFx(dt) {
     for (let i = 0; i < 40; i++) { const o = i * 12, k = 1 - i / 40; F[o] = trail[i * 3]; F[o + 1] = trail[i * 3 + 1]; F[o + 2] = trail[i * 3 + 2]; F[o + 3] = (i === 0 ? 1.4 : .55) * k;
       F[o + 4] = 1; F[o + 5] = .85 - .2 * (1 - k); F[o + 6] = .5 + .4 * k; F[o + 7] = i; F[o + 8] = 1; }
   } else {
-    if (fxState.burst < 0) { fxState.burst = 0; setLightOn(fxState.light, true); SND.chime(); for (let i = 0; i < 80; i++) { const a = rnd() * 6.28, b = rnd() * 3.14, s = 1.5 + rnd() * 4;
+    if (fxState.burst < 0) { fxState.burst = 0; setLightOn(fxState.light, true); for (let i = 0; i < 80; i++) { const a = rnd() * 6.28, b = rnd() * 3.14, s = 1.5 + rnd() * 4;
       sparks[i * 6] = fxState.ex; sparks[i * 6 + 1] = fxState.ey; sparks[i * 6 + 2] = fxState.ez; sparks[i * 6 + 3] = Math.cos(a) * Math.sin(b) * s; sparks[i * 6 + 4] = Math.cos(b) * s + 1; sparks[i * 6 + 5] = Math.sin(a) * Math.sin(b) * s; } }
     fxState.burst += dt; const life = 1 - fxState.burst / 1.6;
     if (life <= 0) { fxState.active = false; return true; }
@@ -869,6 +869,7 @@ function updateSleigh(dt, time) {
   if (SL.trackA > 0 && !SL.active) SL.trackA = Math.max(0, SL.trackA - dt / 45);
   if (SL.active) {
     SL.t += dt; const t = SL.t;
+    if (!SL.played && t >= 7.6) { SL.played = true; SND.entrance(); }
     if (t > 31) { SL.active = false; SL.next = time + 150; }
     poseAt(t, 0, 0, M_SL);
     const onGround = t < 8;
@@ -910,39 +911,49 @@ function updateSleigh(dt, time) {
 }
 
 
-/* ================= 音效（只在點燈、雪橇、達標時響；全部即時合成） ================= */
+/* ================= 音效：只有雪橇起飛繞過許願樹時的「魔法登場」音效（即時合成） ================= */
 const SND = (() => {
   const muted = /mute/.test(location.hash);
-  let ctx = null, master = null, noise = null;
+  let ctx = null, out = null, wet = null, noise = null;
   function unlock() {
     if (muted) return;
-    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = .45; master.connect(ctx.destination);
-      const len = Math.floor(ctx.sampleRate * .3); noise = ctx.createBuffer(1, len, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; } catch (e) { ctx = null; } }
+    if (!ctx) { try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      out = ctx.createGain(); out.gain.value = .9; out.connect(ctx.destination);
+      // 簡單的殘響：兩條回授延遲線，讓聲音更夢幻
+      wet = ctx.createGain(); wet.gain.value = .35;
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200; wet.connect(lp);
+      for (const [dt, fb] of [[.137, .42], [.211, .38]]) { const d = ctx.createDelay(1), f = ctx.createGain(); d.delayTime.value = dt; f.gain.value = fb; lp.connect(d); d.connect(f); f.connect(d); d.connect(out); }
+      const len = Math.floor(ctx.sampleRate * 1.6); noise = ctx.createBuffer(1, len, ctx.sampleRate); const nd = noise.getChannelData(0); for (let i = 0; i < len; i++) nd[i] = Math.random() * 2 - 1;
+    } catch (e) { ctx = null; } }
     if (ctx && ctx.state === "suspended") ctx.resume();
   }
   const ready = () => !!ctx && ctx.state === "running";
-  function bell(f, t, dur, vol) {   // 鈴聲：基音＋不和諧泛音，快速起音、慢慢衰減
-    [[1, 1], [2.76, .42], [5.4, .18]].forEach(([m, a]) => {
-      const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * m; o.connect(g); g.connect(master);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * a, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + dur / m ** .3);
-      o.start(t); o.stop(t + dur + .05);
-    });
-  }
-  function jingle(t, vol) {         // 雪橇鈴：一小段高頻噪音＋金屬泛音
-    const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
-    src.buffer = noise; bp.type = "bandpass"; bp.frequency.value = 7200; bp.Q.value = 1.4; src.connect(bp); bp.connect(g); g.connect(master);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * .55, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + .16);
-    src.start(t, Math.random() * .1); src.stop(t + .2);
-    bell(2850 + Math.random() * 200, t, .3, vol * .18); bell(4150, t + .012, .22, vol * .12);
+  function tone(f, t, dur, vol, type) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type || "sine"; o.frequency.value = f; o.connect(g); g.connect(out); g.connect(wet);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .025); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.start(t); o.stop(t + dur + .05);
   }
   return {
     unlock, ready, muted,
-    chime() { if (!ready()) return; const t = ctx.currentTime + .02; [1568, 1976, 2349, 3136].forEach((f, i) => bell(f, t + i * .07, 1.5, .2)); bell(4186, t + .34, 1.8, .1); },
-    sleigh(dur) { if (!ready()) return; const t0 = ctx.currentTime + .05, n = Math.floor(dur * 4);
-      for (let k = 0; k < n; k++) { const sec = k / 4, fade = Math.min(1, sec / 1.2) * (sec < 9 ? 1 : Math.max(0, 1 - (sec - 9) / 17)); if (fade > .01) jingle(t0 + sec + (k % 2 ? .06 : 0), fade * (k % 4 === 0 ? 1 : .7)); } },
-    fanfare() { if (!ready()) return; const t = ctx.currentTime + .05;
-      [[784, 0], [1047, .16], [1319, .32], [1568, .5], [1319, .78], [1568, .94]].forEach(([f, d]) => bell(f, t + d, .9, .22));
-      [1047, 1319, 1568, 2093].forEach((f) => bell(f, t + 1.2, 2.6, .14)); }
+    entrance() {
+      if (!ready()) return;
+      const t = ctx.currentTime + .05;
+      // 1. 風聲 whoosh
+      const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noise; bp.type = "bandpass"; bp.Q.value = .9; bp.frequency.setValueAtTime(350, t); bp.frequency.exponentialRampToValueAtTime(2600, t + 1.3);
+      src.connect(bp); bp.connect(g); g.connect(out); g.connect(wet);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + .5); g.gain.exponentialRampToValueAtTime(.001, t + 1.5); src.start(t); src.stop(t + 1.6);
+      // 2. 豎琴般往上的五聲音階刷奏
+      [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093, 2349].forEach((f, i) => { tone(f, t + .25 + i * .085, 1.6, .085, "sine"); tone(f * 2, t + .25 + i * .085, .5, .02, "triangle"); });
+      // 3. 溫暖的和弦慢慢浮上來
+      const pad = ctx.createBiquadFilter(), pg = ctx.createGain(); pad.type = "lowpass"; pad.frequency.setValueAtTime(400, t + .3); pad.frequency.exponentialRampToValueAtTime(2200, t + 2.2);
+      pad.connect(pg); pg.connect(out); pg.connect(wet);
+      pg.gain.setValueAtTime(0, t + .3); pg.gain.linearRampToValueAtTime(.075, t + 1.4); pg.gain.setValueAtTime(.075, t + 2.6); pg.gain.exponentialRampToValueAtTime(.0001, t + 4.6);
+      for (const f of [261.6, 329.6, 392, 523.3]) for (const dt of [-1.5, 1.5]) { const o = ctx.createOscillator(); o.type = "triangle"; o.frequency.value = f; o.detune.value = dt * 4; o.connect(pad); o.start(t + .3); o.stop(t + 4.7); }
+      // 4. 星塵般的高音點點
+      const star = [2093, 2349, 2637, 3136, 3520, 4186];
+      for (let i = 0; i < 14; i++) tone(star[Math.floor(Math.random() * star.length)], t + 1.1 + Math.random() * 2.6, .7, .035 + Math.random() * .02, "sine");
+    }
   };
 })();
 
@@ -996,7 +1007,7 @@ function frame(now) {
   if (frameN >= 90) { const avg = frameAcc / frameN; frameAcc = 0; frameN = 0;
     if (avg > (LITE ? .038 : .026) && scale > (LITE ? .35 : .45)) { scale = Math.max(LITE ? .35 : .45, scale - .1); resize(); } else if (avg < (LITE ? .025 : .015) && scale < 1) { scale = Math.min(1, scale + .05); resize(); } }
   // 有新燈：鏡頭轉向許願樹，流星飛過去點燈
-  if (!SL.active && !fxState.active && !queue.length && time > SL.next) { SL.active = true; SL.t = +((location.hash.match(/st=(\d+)/) || [0, 0])[1]); SND.sleigh(26 - SL.t); }
+  if (!SL.active && !fxState.active && !queue.length && time > SL.next) { SL.active = true; SL.t = +((location.hash.match(/st=(\d+)/) || [0, 0])[1]); SL.played = SL.t > 8; }
   if (!SL.active && !fxState.active && queue.length && now > nextEvent) { const [gi, nm, tr] = queue.shift(); aimAt(tr); launchStar(gi); overrideTarget = 1; nextEvent = now + 3800; if (nm) showToast(nm); }
   if (!fxState.active && !queue.length) overrideTarget = 0;
   override += (overrideTarget - override) * Math.min(1, dt * .9);
@@ -1089,8 +1100,8 @@ function onStats(n, recent) {
   const names = (recent || []).map((r) => `${r.cls} 班 ${r.name}`);
   applyLit(n, !firstLoad, names);
   setHud(n, recent);
-  if (!firstLoad && BONUS_N > 0 && n >= BONUS && lastN < BONUS) { SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; SND.fanfare(); g.innerHTML = "<div>加碼挑戰成功！<small>全校點亮了聖誕森林</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
-  if (!firstLoad && n >= GOAL && lastN < GOAL && !goalCelebrated) { goalCelebrated = true; SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; SND.fanfare(); g.innerHTML = "<div>目標達成！<small>全校一起點亮了許願樹</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
+  if (!firstLoad && BONUS_N > 0 && n >= BONUS && lastN < BONUS) { SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = "<div>加碼挑戰成功！<small>全校點亮了聖誕森林</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
+  if (!firstLoad && n >= GOAL && lastN < GOAL && !goalCelebrated) { goalCelebrated = true; SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = "<div>目標達成！<small>全校一起點亮了許願樹</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
   firstLoad = false; lastN = n;
 }
 async function load() {
