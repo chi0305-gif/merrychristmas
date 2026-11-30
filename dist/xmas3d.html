@@ -2721,7 +2721,7 @@ function buildStatic() {
       mb.c(gold ? .9 : .78, gold ? .66 : .8, gold ? .28 : .86, MAT.METAL); mb.sphere(.12 + rnd() * .06, 6, 10);
     }
     // 伯利恆之星
-    mb.setT(x, y + h + .45, z, 0, 0, 0, 1); mb.c(1, .82, .4, MAT.EMISSIVE);
+    mb.setT(x, y + h + .45, z, 0, 0, 0, 1); mb.c(.95, .72, .3, MAT.METAL);
     const R1 = .55, R2 = .22, d = .09;
     for (let i = 0; i < 10; i++) {
       const a0 = i / 10 * 6.2832 + Math.PI / 2, a1 = (i + 1) / 10 * 6.2832 + Math.PI / 2, r0 = i % 2 ? R2 : R1, r1 = (i + 1) % 2 ? R2 : R1;
@@ -2744,11 +2744,10 @@ function buildStatic() {
   };
   const wish = decorate(WT[0], WT[2], WT_H, GOAL, false, false);
   wishLights = wish.idx; WISH_STAR = wish.starGlow; WISH_TOP = wish.top;
-  decorate(-14, 11, 6.5, 70, true, true);
-  decorate(-9, -17, 7.5, 80, true, true);
+  decorate(-14, 11, 6.5, 0, false, false);
+  decorate(-9, -17, 7.5, 0, false, false);
   // 許願樹的光（依點亮比例調整）
   WISH_PL = POINT_LIGHTS.length; POINT_LIGHTS.push([WT[0], WT[1] + 3.5, WT[2], .3, 1, .7, .55]);
-  POINT_LIGHTS.push([-14, 3, 11, 1.1, 1, .7, .5]);
   // 點亮順序（固定亂數，讓燈分散在整棵樹）
   wishOrder = wishLights.map((_, i) => i);
   for (let i = wishOrder.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [wishOrder[i], wishOrder[j]] = [wishOrder[j], wishOrder[i]]; }
@@ -2879,8 +2878,10 @@ void main(){
   for(int i=0;i<10;i++){ if(i>=uPN) break; vec3 d=uPL[i].xyz-vP; float d2=dot(d,d); vec3 l=d*inversesqrt(d2); float a=uPL[i].w/(1.+d2*.35);
     dif+=uPC[i]*a*(max(dot(N,l),0.)*.85+.15+sss*.25); spc+=uPC[i]*a*pow(max(dot(reflect(-l,N),V),0.),spPow)*spAmt; }
   vec3 col=alb*dif+spc+emis;
+  #ifndef LITE
   if(glint>0.){ vec3 gp=floor(vP*26.); float hh=h31(gp); if(hh>.985){ float tw=.5+.5*sin(uTime*3.+hh*90.); float vf=pow(max(dot(reflect(-V,N),normalize(L+V)),0.),2.)+.25;
     col+=vec3(.85,.92,1.)*tw*vf*glint*2.4*smoothstep(28.,2.,dist); } }
+  #endif
   float fog=1.-exp(-dist*uFogD); fog*=fog>0.?1.:0.;
   col=mix(col,uFogC,clamp(fog,0.,1.)*(m==7?.6:1.));
   col=aces(col*uExpo);
@@ -2934,6 +2935,7 @@ out vec2 vQ; out vec3 vCol; out float vFog;
 void main(){
   vec3 p=aPos.xyz+aEx.y*vec3(sin(uTime*1.3+aCol.w),0.,cos(uTime*1.1+aCol.w*1.7))*.07;
   float dist=length(p-uCam); float on=aEx.x;
+  if(on<.5){ gl_Position=vec4(2.,2.,2.,1.); vQ=aQ; vCol=vec3(0.); vFog=0.; return; }
   float size=aPos.w*mix(.38,1.,on); size=max(size,dist*3.2/uFocal);
   vec3 wp=p+(uCamR*aQ.x+uCamU*aQ.y)*size;
   float tw=aEx.z>0.?.72+.28*sin(uTime*aEx.z+aCol.w*6.):1.;
@@ -2983,13 +2985,15 @@ function prepareCPU() {
   for (let i = 0; i < NSM; i++) CPU.part.set([0, 0, 0, 1, i / NSM, rnd(), 1, 1], (NS + i) * 8);
   CPU.fx = new Float32Array(FX_MAX * 12);
   // 點光源 uniform 陣列
-  CPU.pl = new Float32Array(10 * 4); CPU.pc = new Float32Array(10 * 3); CPU.pn = Math.min(10, POINT_LIGHTS.length);
-  POINT_LIGHTS.slice(0, 10).forEach((p, i) => { CPU.pl.set(p.slice(0, 4), i * 4); CPU.pc.set(p.slice(4, 7), i * 3); });
+  const pri = [0, 1, 4, WISH_PL]; POINT_LIGHTS.forEach((_, i) => { if (!pri.includes(i)) pri.push(i); });
+  const ordered = pri.map((i) => POINT_LIGHTS[i]); WISH_PL = pri.indexOf(WISH_PL);
+  CPU.pl = new Float32Array(10 * 4); CPU.pc = new Float32Array(10 * 3); CPU.pn = Math.min(LITE ? 4 : 10, ordered.length);
+  ordered.slice(0, 10).forEach((p, i) => { CPU.pl.set(p.slice(0, 4), i * 4); CPU.pc.set(p.slice(4, 7), i * 3); });
 }
 const FX_MAX = 140;
 
 function compile(vs, fs) {
-  const defs = LITE ? "#define OCT 3\n#define AUR 2\n" : "#define OCT 4\n#define AUR 3\n";
+  const defs = LITE ? "#define LITE 1\n#define OCT 3\n#define AUR 2\n" : "#define OCT 4\n#define AUR 3\n";
   vs = vs.replace("#version 300 es\n", "#version 300 es\n" + defs); fs = fs.replace("#version 300 es\n", "#version 300 es\n" + defs);
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
@@ -3104,7 +3108,7 @@ let focal = 1;
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = Math.max(320, Math.round(innerWidth * dpr * scale)), h = Math.max(200, Math.round(innerHeight * dpr * scale));
-  const maxW = LITE ? 1280 : 1920; const k = w > maxW ? maxW / w : 1;
+  const maxW = LITE ? 960 : 1920; const k = w > maxW ? maxW / w : 1;
   canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
 }
 function frame(now) {
@@ -3116,7 +3120,7 @@ function frame(now) {
   // 動態解析度
   frameAcc += dt; frameN++;
   if (frameN >= 90) { const avg = frameAcc / frameN; frameAcc = 0; frameN = 0;
-    if (avg > (LITE ? .038 : .026) && scale > .45) { scale = Math.max(.45, scale - .1); resize(); } else if (avg < (LITE ? .025 : .015) && scale < 1) { scale = Math.min(1, scale + .05); resize(); } }
+    if (avg > (LITE ? .038 : .026) && scale > (LITE ? .35 : .45)) { scale = Math.max(LITE ? .35 : .45, scale - .1); resize(); } else if (avg < (LITE ? .025 : .015) && scale < 1) { scale = Math.min(1, scale + .05); resize(); } }
   // 有新燈：鏡頭轉向許願樹，流星飛過去點燈
   if (!fxState.active && queue.length && now > nextEvent) { const [gi, nm] = queue.shift(); launchStar(gi); overrideTarget = 1; nextEvent = now + 3800; if (nm) showToast(nm); }
   if (!fxState.active && !queue.length) overrideTarget = 0;
