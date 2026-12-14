@@ -3199,7 +3199,7 @@ function updateFx(dt) {
 
 
 /* ================= 麋鹿雪橇表演 ================= */
-const SL = { active: false, t: 0, next: 25, trackX1: -70, trackA: 0, show: 0, tx: 0, ty: 0, tz: 0, clock: 0 };
+const SL = { active: false, t: 0, fade: 1, next: 25, trackX1: -70, trackA: 0, show: 0, tx: 0, ty: 0, tz: 0, clock: 0 };
 const DEER = [[.66, 0], [.47, -.55], [.47, .55], [.29, -.55], [.29, .55]];   // 領先秒數, 左右位置
 const M_ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const M_SL = new Float32Array(16), M_DEER = [new Float32Array(16), new Float32Array(16), new Float32Array(16), new Float32Array(16), new Float32Array(16)];
@@ -3236,8 +3236,15 @@ function updateSleigh(dt, time) {
     poseAt(t, 0, 0, M_SL);
     const onGround = t < 8;
     for (let i = 0; i < 5; i++) { const ti = t + DEER[i][0], g = ti < 8.4; poseAt(ti, DEER[i][1], g ? Math.abs(Math.sin(time * 11 + i * .9)) * .13 : 0, M_DEER[i]); }
+    // 最後幾秒：雪橇和麋鹿一起慢慢縮小，消失在夜空裡
+    const f = SL.fade = Math.max(.001, 1 - smooth(SL_END - 6, SL_END - 1, t));
+    if (f < 1) {
+      const sx = M_SL[12], sy = M_SL[13], sz = M_SL[14];
+      for (let k = 0; k < 11; k++) if (k % 4 !== 3) M_SL[k] *= f;
+      for (let i = 0; i < 5; i++) { const M = M_DEER[i]; for (let k = 0; k < 11; k++) if (k % 4 !== 3) M[k] *= f; M[12] = sx + (M[12] - sx) * f; M[13] = sy + (M[13] - sy) * f; M[14] = sz + (M[14] - sz) * f; }
+    }
     if (onGround) { SL.trackX1 = M_SL[12]; SL.trackA = 1; }
-    const n = LITE ? 1 : 2;
+    const n = f < .35 ? 0 : LITE ? 1 : 2;
     for (let i = 0; i < 5; i++) {
       const M = M_DEER[i], dt2 = t + DEER[i][0];
       for (let k = 0; k < n; k++) {
@@ -3246,9 +3253,9 @@ function updateSleigh(dt, time) {
         else if (Math.random() < .35) emit(px, py, pz, (Math.random() - .5) * .5, -.3 - Math.random() * .6, (Math.random() - .5) * .5, 2.2, Math.random() < .55 ? 1 : 2);
       }
     }
-    if (!onGround) for (let k = 0; k < n + 1; k++) emit(M_SL[12] - M_SL[8] * 1.3 + (Math.random() - .5) * .8, M_SL[13] + .4 + Math.random() * .5, M_SL[14] - M_SL[10] * 1.3 + (Math.random() - .5) * .8, (Math.random() - .5) * .6, -.4 - Math.random() * .8, (Math.random() - .5) * .6, 2.8, Math.random() < .6 ? 1 : 2);
+    if (!onGround) for (let k = 0; k < (n ? n + 1 : 0); k++) emit(M_SL[12] - M_SL[8] * 1.3 + (Math.random() - .5) * .8, M_SL[13] + .4 + Math.random() * .5, M_SL[14] - M_SL[10] * 1.3 + (Math.random() - .5) * .8, (Math.random() - .5) * .6, -.4 - Math.random() * .8, (Math.random() - .5) * .6, 2.8, Math.random() < .6 ? 1 : 2);
     else for (let k = 0; k < n; k++) emit(M_SL[12] + (Math.random() - .5) * 1.4, M_SL[13] + .05, M_SL[14] - M_SL[10] * 1.2, (Math.random() - .5), .6 + Math.random(), (Math.random() - .5), .8, 0);
-    const pl = SLEIGH_PL * 4; CPU.pl[pl] = M_SL[12]; CPU.pl[pl + 1] = M_SL[13] + 1; CPU.pl[pl + 2] = M_SL[14]; CPU.pl[pl + 3] = t > 7 ? 3.2 : 0;
+    const pl = SLEIGH_PL * 4; CPU.pl[pl] = M_SL[12]; CPU.pl[pl + 1] = M_SL[13] + 1; CPU.pl[pl + 2] = M_SL[14]; CPU.pl[pl + 3] = t > 7 ? 3.2 * f : 0;
   } else CPU.pl[SLEIGH_PL * 4 + 3] = 0;
   // 粒子
   const F = CPU.sfx; let any = SL.active;
@@ -3264,8 +3271,8 @@ function updateSleigh(dt, time) {
   }
   // 領頭麋鹿的紅鼻子、雪橇光暈
   if (SL.active) {
-    const M = M_DEER[0]; F[0] = M[12] + M[4] * 1.6 + M[8] * 1.33; F[1] = M[13] + M[5] * 1.6 + M[9] * 1.33; F[2] = M[14] + M[6] * 1.6 + M[10] * 1.33; F[3] = .55; F[4] = 1.4; F[5] = .12; F[6] = .08; F[7] = 0; F[8] = 1; F[10] = 4;
-    const fly = SL.t > 7.5 ? Math.min(1, (SL.t - 7.5) / 2) : 0;
+    const M = M_DEER[0]; F[0] = M[12] + M[4] * 1.6 + M[8] * 1.33; F[1] = M[13] + M[5] * 1.6 + M[9] * 1.33; F[2] = M[14] + M[6] * 1.6 + M[10] * 1.33; F[3] = .55 * SL.fade; F[4] = 1.4; F[5] = .12; F[6] = .08; F[7] = 0; F[8] = 1; F[10] = 4;
+    const fly = (SL.t > 7.5 ? Math.min(1, (SL.t - 7.5) / 2) : 0) * SL.fade;
     F[12] = M_SL[12]; F[13] = M_SL[13] + 1; F[14] = M_SL[14]; F[15] = 7 * fly + .01; F[16] = .32 * fly; F[17] = .25 * fly; F[18] = .12 * fly; F[20] = fly > 0 ? 1 : 0; F[22] = 1.5;
   } else { F[3] = 0; F[8] = 0; F[15] = 0; F[20] = 0; }
   slAlive = any;
@@ -3405,7 +3412,7 @@ function frame(now) {
   tourAt(tourClock, cam);
   SL.show += ((SL.active ? 1 : 0) - SL.show) * Math.min(1, dt * .8);
   if (SL.show > .001) {
-    if (SL.active) { const k = Math.min(1, dt * 2.5); SL.tx += (M_SL[12] - SL.tx) * k; SL.ty += (M_SL[13] + .8 - SL.ty) * k; SL.tz += (M_SL[14] - SL.tz) * k; }
+    if (SL.active) { const k = Math.min(1, dt * 2.5) * (1 - smooth(13, 16, SL.t)); SL.tx += (M_SL[12] - SL.tx) * k; SL.ty += (M_SL[13] + .8 - SL.ty) * k; SL.tz += (M_SL[14] - SL.tz) * k; }
     const v = smooth(6, 18, SL.t), w = SL.show;
     const runX = Math.min(SL.tx, 10) + 7, rx = runX + (30 - runX) * v, ry = 2.6 + 13 * v, rz = 24 + 22 * v;
     cam[0] += (rx - cam[0]) * w; cam[1] += (ry - cam[1]) * w; cam[2] += (rz - cam[2]) * w;
