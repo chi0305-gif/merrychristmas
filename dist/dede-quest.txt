@@ -552,7 +552,7 @@ details.cb[open] summary { margin-bottom: 8px; }
 .sline i { display: block; border-top: 1.5px solid #8E2A22; }
 .sline small { font-size: 11px; letter-spacing: .25em; color: #8E2A22; padding-left: 4px; }
 .cert-santa { position: absolute; left: -4px; bottom: -6px; width: 112px; pointer-events: none; }
-.seal-stamp { position: absolute; right: 2px; top: -50px; width: 96px; height: auto; transform: rotate(-8deg); opacity: 1; animation: stampin .55s cubic-bezier(.3,1.6,.5,1) both; }
+.seal-stamp { position: absolute; right: 8px; top: -34px; width: 76px; height: auto; transform: rotate(-8deg); opacity: 1; animation: stampin .55s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes stampin { from { transform: rotate(-30deg) scale(2.4); opacity: 0; } }
 .redeem-tip { text-align: center; font-size: 15px; }
 .tree-note { text-align: center; font-size: 15px; background: #E3F4EC; color: #1D5C3A; border-radius: 14px; padding: 10px 12px; line-height: 1.6; }
