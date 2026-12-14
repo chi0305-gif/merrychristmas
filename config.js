@@ -19,10 +19,12 @@ window.QUEST_CONFIG = {
   // 要和 Apps Script 裡的 TOKEN 相同
   sheetToken: "swsh-xmas-2026",
 
-  // 全校點亮聖誕樹（tree.html）：目標燈數、遊戲網址（螢幕上的 QR Code 會連到這裡）
-  treeGoal: 400,
-  // 加碼挑戰：點滿 treeGoal 後，繼續點亮另外兩棵樹，直到這個數字
-  treeBonusGoal: 690,
+  // 全校點亮聖誕森林（tree.html / xmas3d.html）：每棵樹 treeLights 盞燈，一棵亮滿再換下一棵
+  treeLights: 100,
+  // 第一階段目標（300 = 點亮 3 棵樹，達成時雪橇登場）
+  treeGoal: 300,
+  // 加碼挑戰：最終目標（700 = 點亮全部 7 棵樹）
+  treeBonusGoal: 700,
   gameUrl: "https://chi0305-gif.github.io/merrychristmas/",
   // 完賽驗證碼用的鹽值（請在活動前改成只有工作人員知道的字串）
   salt: "dede-xmas-2026",

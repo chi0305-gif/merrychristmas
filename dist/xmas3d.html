@@ -40,6 +40,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, -2vh); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 .goal { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .goal div { font-size: 5vw; font-weight: 900; color: #FFF6DA; text-shadow: 0 0 2vw rgba(242,194,92,.9), 0 .4vw 0 #8E2A22; animation: goal 7s ease both; text-align: center; }
+.goal.mini div { font-size: 3.4vw; }
 .goal small { display: block; font-size: .4em; font-weight: 700; color: var(--gold); }
 @keyframes goal { 0% { opacity: 0; transform: scale(.6); } 12%, 85% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
 .snd { position: fixed; left: 2vw; bottom: 3.6vh; font-size: .95vw; color: #F2C25C; background: rgba(10,18,34,.55); padding: .4vh .8vw; border-radius: 2vw; pointer-events: none; }
@@ -65,7 +66,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 <div class="hud" id="hud" hidden>
   <div class="panel tl">
     <div class="eb" id="eventName">SWSH 平安夜</div>
-    <h1><span id="hudTitle">全校許願樹</span><small id="hudSub">每完成一次聖誕閱讀闖關，就點亮一顆燈</small></h1>
+    <h1><span id="hudTitle">點亮聖誕森林</span><small id="hudSub">每完成一次聖誕閱讀闖關，就點亮一顆燈</small></h1>
     <div class="cnt"><b id="lit">0</b><span>/ <span id="goalN">300</span> 顆燈</span></div>
     <div class="bar"><i id="bar"></i></div>
     <div class="recent" id="recent"></div>
@@ -79,7 +80,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   </div>
   <div class="panel br">
     <div class="qr" id="qr"></div>
-    <p><b>掃我一起點燈！</b>完成「叮叮噹！聖誕閱讀闖關」<br>許願樹就會為你亮起一顆燈</p>
+    <p><b>掃我一起點燈！</b>完成「叮叮噹！聖誕閱讀闖關」<br>聖誕森林就會為你亮起一顆燈</p>
   </div>
 </div>
 <div class="snd" id="sndHint" hidden>🔔 按遙控器 OK 鍵（或點一下畫面）開啟音效</div>
@@ -89,7 +90,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 <div class="cover" id="cover">
   <div>
     <h2><small>SWSH CHRISTMAS EVE</small>平安夜・全校許願樹</h2>
-    <p>雪夜裡的小木屋旁，許願樹會為每一位完成閱讀闖關的同學亮起一顆燈</p>
+    <p>雪夜裡的小木屋旁，聖誕樹會為每一位完成閱讀闖關的同學亮起一顆燈，一棵亮滿再點亮下一棵</p>
     <button id="enter" autofocus>進入平安夜</button>
     <div class="auto" id="auto">5 秒後自動進入</div>
   </div>
@@ -2418,10 +2419,12 @@ window.QUEST_CONFIG = {
   // 要和 Apps Script 裡的 TOKEN 相同
   sheetToken: "swsh-xmas-2026",
 
-  // 全校點亮聖誕樹（tree.html）：目標燈數、遊戲網址（螢幕上的 QR Code 會連到這裡）
-  treeGoal: 400,
-  // 加碼挑戰：點滿 treeGoal 後，繼續點亮另外兩棵樹，直到這個數字
-  treeBonusGoal: 690,
+  // 全校點亮聖誕森林（tree.html / xmas3d.html）：每棵樹 treeLights 盞燈，一棵亮滿再換下一棵
+  treeLights: 100,
+  // 第一階段目標（300 = 點亮 3 棵樹，達成時雪橇登場）
+  treeGoal: 300,
+  // 加碼挑戰：最終目標（700 = 點亮全部 7 棵樹）
+  treeBonusGoal: 700,
   gameUrl: "https://chi0305-gif.github.io/merrychristmas/",
   // 完賽驗證碼用的鹽值（請在活動前改成只有工作人員知道的字串）
   salt: "dede-xmas-2026",
@@ -2452,6 +2455,7 @@ window.questCode = function (str) {
 const C = window.QUEST_CONFIG || {};
 const GOAL = C.treeGoal || 300;
 const BONUS = Math.max(GOAL, C.treeBonusGoal || GOAL), BONUS_N = BONUS - GOAL;   // 加碼挑戰的燈數
+const PER = C.treeLights || 100;                 // 每棵樹的燈數（一棵亮滿再換下一棵）
 const DEMO = /demo/.test(location.hash);
 /* 電視流暢模式：智慧電視自動啟用（網址加 #lite 強制開啟、#hq 強制高畫質） */
 const IS_TV = /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|Android TV|AFT[A-Z]|CrKey|VIDAA|GoogleTV/i.test(navigator.userAgent);
@@ -2651,9 +2655,18 @@ const CABIN_EAVE = 3.75, RIDGE = 6.8, EAVE_Z = 3.75;
 const WT = [13.5, 0, 6.5], WT_H = 10.5;        // 許願樹位置與高度
 const POINT_LIGHTS = [];                         // [x,y,z,強度, r,g,b]
 const GLOWS = [];                                // 靜態光點 [x,y,z,size, r,g,b,phase, on,sway,tw,0]
-let wishLights = [];                             // 許願樹燈在 GLOWS 裡的索引
-let wishOrder = [];
-let bonusLights = [], bonusTreeOf = [], bonusStars = [];   // 加碼挑戰：另外兩棵樹
+/* 小木屋周圍的裝飾聖誕樹（依序點亮）：[x, z, 高度, 鏡頭位置x, 鏡頭高, 鏡頭位置z, 看向高度] */
+const DT_ALL = [
+  [WT[0], WT[2], WT_H, WT[0] - 4, 3.2, WT[2] + 14, 6.2],
+  [-14, 11, 6.5, -17, 2.8, 21, 3.8],
+  [-9, -17, 7.5, -12.5, 3, -6, 4.5],
+  [16, -15, 8, 22.7, 3.8, -26.7, 4.4],
+  [-20, -2, 7, -23.6, 3.5, 9.5, 3.9],
+  [4, -22, 8.5, 6.8, 4, -35.7, 4.7],
+  [25, -6, 7.5, 35.8, 3.6, .8, 4.1],
+];
+const DT = DT_ALL.slice(0, Math.max(1, Math.min(DT_ALL.length, Math.ceil(BONUS / PER))));
+let ORDER = [], TREE_OF = [], STARS = [], TREE_PL = [];   // 燈的點亮順序、所屬的樹、每棵樹的星星與光源
 
 function addTree(mb, x, y, z, h, tint, mats) {
   const s = h;
@@ -2813,37 +2826,32 @@ function buildStatic() {
     const idx = [];
     for (let i = 0; i < lightsN; i++) {
       const t = (i + .5) / lightsN, yy = h * (.95 - .84 * Math.sqrt(1 - t) * 0 - .84 * (1 - Math.sqrt(t)) * 0) ;
-      const f = Math.sqrt(t), y2 = h * (.94 - .82 * f), rr = (.43 * (1 - y2 / h) + .02) * h * 1.0, a = t * 6.2832 * 13 + (rnd() - .5) * .5;
+      const f = Math.sqrt(t), y2 = h * (.94 - .82 * f), rr = (.43 * (1 - y2 / h) + .02) * h * 1.0, a = t * 6.2832 * Math.max(6, Math.min(13, lightsN / 12)) + (rnd() - .5) * .5;
       void yy;
       const pal = [[1, .3, .25], [1, .78, .3], [.35, 1, .55], [.4, .65, 1], [1, .55, .85], [1, .95, .8]][i % 6];
       idx.push(GLOWS.length);
-      GLOWS.push([x + Math.cos(a) * rr, y + y2, z + Math.sin(a) * rr, h > 9 ? .3 : .26, pal[0], pal[1], pal[2], rnd() * 6.28, alwaysOn ? 1 : 0, 0, 1.5 + rnd() * 2, 0]);
+      GLOWS.push([x + Math.cos(a) * rr, y + y2, z + Math.sin(a) * rr, (lightsN > 200 ? .2 : .24) + h * .01, pal[0], pal[1], pal[2], rnd() * 6.28, alwaysOn ? 1 : 0, 0, 1.5 + rnd() * 2, 0]);
     }
     return { idx, starGlow, top: [x, y + h + .45, z] };
   };
-  const wish = decorate(WT[0], WT[2], WT_H, GOAL, false, false);
-  wishLights = wish.idx; WISH_STAR = wish.starGlow; WISH_TOP = wish.top;
-  const nA = Math.round(BONUS_N * .45), tA = decorate(-14, 11, 6.5, nA, false, false), tB = decorate(-9, -17, 7.5, BONUS_N - nA, false, false);
-  bonusStars = [tA.starGlow, tB.starGlow];
-  const bl = tA.idx.map((g) => [g, 1]).concat(tB.idx.map((g) => [g, 2]));
-  for (let i = bl.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [bl[i], bl[j]] = [bl[j], bl[i]]; }
-  bonusLights = bl.map((x) => x[0]); bonusTreeOf = bl.map((x) => x[1]);
-  BONUS_PL = POINT_LIGHTS.length; POINT_LIGHTS.push([-14, 3, 11, 0, 1, .7, .55], [-9, 3.5, -17, 0, 1, .7, .55]);
-  // 許願樹的光（依點亮比例調整）
+  // 每棵樹 PER 顆燈；一棵亮滿再換下一棵，樹裡的順序固定亂數（讓燈分散在整棵樹）
+  DT.forEach((d, ti) => {
+    const t = decorate(d[0], d[1], d[2], PER, false, false);
+    STARS.push(t.starGlow);
+    const o = t.idx.slice();
+    for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+    for (const g of o) { ORDER.push(g); TREE_OF.push(ti); }
+    TREE_PL.push(POINT_LIGHTS.length); POINT_LIGHTS.push([d[0], ground(d[0], d[1]) + d[2] * .35, d[1], ti ? 0 : .3, 1, .7, .55]);
+  });
   SLEIGH_PL = POINT_LIGHTS.length; POINT_LIGHTS.push([0, -200, 0, 0, 1, .82, .5]);
-  WISH_PL = POINT_LIGHTS.length; POINT_LIGHTS.push([WT[0], WT[1] + 3.5, WT[2], .3, 1, .7, .55]);
-  // 點亮順序（固定亂數，讓燈分散在整棵樹）
-  wishOrder = wishLights.map((_, i) => i);
-  for (let i = wishOrder.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [wishOrder[i], wishOrder[j]] = [wishOrder[j], wishOrder[i]]; }
   return mb;
 }
-let BONUS_PL = 0;
-let WISH_STAR = 0, WISH_TOP = [0, 0, 0], WISH_PL = 0;
 
+function segD(px, pz, ax, az, bx, bz) { const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz))); return Math.hypot(px - ax - vx * t, pz - az - vz * t); }
 function buildTreeInstances() {
   const PATH = []; const tmp = new Float32Array(6); for (let i = 0; i < 400; i++) { tourAt(i / 400 * tourLen, tmp); PATH.push(tmp[0], tmp[2]); }
   const list = [];
-  const ok = (x, z) => { const r = Math.hypot(x, z); if (r < 13) return false; if (Math.hypot(x - WT[0], z - WT[2]) < 7) return false; if (Math.hypot(x + 14, z - 11) < 5 || Math.hypot(x + 9, z + 17) < 5) return false; if (x > -4 && x < 5 && z > 3 && z < 45) return false; for (let i = 0; i < PATH.length; i += 2) if (Math.hypot(x - PATH[i], z - PATH[i + 1]) < 8) return false; return true; };
+  const ok = (x, z) => { const r = Math.hypot(x, z); if (r < 13) return false; for (const d of DT_ALL) { if (Math.hypot(x - d[0], z - d[1]) < (d[2] > 9 ? 7 : 5.5)) return false; if (segD(x, z, d[3], d[5], d[0], d[1]) < 3.5) return false; } if (x > -4 && x < 5 && z > 3 && z < 45) return false; for (let i = 0; i < PATH.length; i += 2) if (Math.hypot(x - PATH[i], z - PATH[i + 1]) < 8) return false; return true; };
   let tries = 0;
   while (list.length < (LITE ? 180 : 330) && tries < 6000) {
     tries++;
@@ -2884,7 +2892,7 @@ const LIT_FS = `#version 300 es
 precision highp float;
 in vec3 vP; in vec3 vN; in vec3 vC; in float vM; in vec2 vUV; in vec3 vLP;
 uniform vec3 uCam; uniform float uTime; uniform vec3 uMoonDir; uniform vec3 uMoonCol; uniform vec3 uSky; uniform vec3 uGnd;
-uniform vec4 uPL[10]; uniform vec3 uPC[10]; uniform int uPN; uniform vec4 uTrack; uniform vec3 uFogC; uniform float uFogD; uniform float uExpo;
+uniform vec4 uPL[14]; uniform vec3 uPC[14]; uniform int uPN; uniform vec4 uTrack; uniform vec3 uFogC; uniform float uFogD; uniform float uExpo;
 out vec4 o;
 ${NOISE}
 vec3 skyAt(vec3 d){ vec3 c=mix(vec3(.026,.04,.078),vec3(.003,.005,.015),clamp(d.y,0.,1.)); c+=vec3(.8,.85,1.)*pow(max(dot(d,uMoonDir),0.),300.)*3.; return c; }
@@ -2964,7 +2972,7 @@ void main(){
   vec3 dif=uMoonCol*nl+mix(uGnd,uSky,N.y*.5+.5);
   dif+=sss*uMoonCol*vec3(.55,.75,1.)*.35*max(dot(N,L)+.6,0.);
   vec3 spc=uMoonCol*pow(max(dot(reflect(-L,N),V),0.),spPow)*spAmt;
-  for(int i=0;i<10;i++){ if(i>=uPN) break; vec3 d=uPL[i].xyz-vP; float d2=dot(d,d); vec3 l=d*inversesqrt(d2); float a=uPL[i].w/(1.+d2*.35);
+  for(int i=0;i<14;i++){ if(i>=uPN) break; vec3 d=uPL[i].xyz-vP; float d2=dot(d,d); vec3 l=d*inversesqrt(d2); float a=uPL[i].w/(1.+d2*.35);
     dif+=uPC[i]*a*(max(dot(N,l),0.)*.85+.15+sss*.25); spc+=uPC[i]*a*pow(max(dot(reflect(-l,N),V),0.),spPow)*spAmt; }
   vec3 col=alb*dif+spc+emis;
   #ifndef LITE
@@ -3078,12 +3086,13 @@ function prepareCPU() {
   const sm = buildSleigh(); CPU.sleigh = sm.a.subarray(0, sm.n * 12); CPU.sleighN = sm.n;
   CPU.sfx = new Float32Array(SFX_MAX * 12);
   // 點光源 uniform 陣列
-  const pri = [0, 1, 4, WISH_PL, SLEIGH_PL]; POINT_LIGHTS.forEach((_, i) => { if (!pri.includes(i)) pri.push(i); });
-  const ordered = pri.map((i) => POINT_LIGHTS[i]); WISH_PL = pri.indexOf(WISH_PL); SLEIGH_PL = pri.indexOf(SLEIGH_PL); BONUS_PL = pri.indexOf(BONUS_PL);
-  CPU.pl = new Float32Array(10 * 4); CPU.pc = new Float32Array(10 * 3); CPU.pn = Math.min(LITE ? 5 : 10, ordered.length);
-  ordered.slice(0, 10).forEach((p, i) => { CPU.pl.set(p.slice(0, 4), i * 4); CPU.pc.set(p.slice(4, 7), i * 3); });
+  const pri = [0, 1, 4, TREE_PL[0], SLEIGH_PL]; POINT_LIGHTS.forEach((_, i) => { if (!pri.includes(i)) pri.push(i); });
+  const ordered = pri.map((i) => POINT_LIGHTS[i]); SLEIGH_PL = pri.indexOf(SLEIGH_PL); TREE_PL = TREE_PL.map((i) => pri.indexOf(i));
+  CPU.pl = new Float32Array(PL_MAX * 4); CPU.pc = new Float32Array(PL_MAX * 3); CPU.pn = Math.min(LITE ? 5 : PL_MAX, ordered.length);
+  ordered.slice(0, PL_MAX).forEach((p, i) => { CPU.pl.set(p.slice(0, 4), i * 4); CPU.pc.set(p.slice(4, 7), i * 3); });
 }
 const FX_MAX = 140;
+const PL_MAX = 14;
 const SFX_MAX = LITE ? 170 : 280;
 let SLEIGH_PL = 0;
 
@@ -3144,7 +3153,7 @@ function tourAt(t, out) {
   for (let k = 0; k < 3; k++) { out[k] = catmull(A[0][k], B[0][k], Cc[0][k], D[0][k], e); out[3 + k] = B[1][k] + (Cc[1][k] - B[1][k]) * e; }
 }
 const TREEVIEW = new Float32Array([WT[0] - 4, 3.2, WT[2] + 14, WT[0], 6.2, WT[2]]);
-const VIEWS = [[WT[0] - 4, 3.2, WT[2] + 14, WT[0], 6.2, WT[2]], [-17, 2.8, 21, -14, 3.8, 11], [-12.5, 3, -6, -9, 4.5, -17]];
+const VIEWS = DT.map((d) => [d[3], d[4], d[5], d[0], d[6], d[1]]);
 function aimAt(tree) { const v = VIEWS[tree]; for (let k = 0; k < 6; k++) TREEVIEW[k] = v[k] + (k === 1 || k === 4 ? ground(v[k === 1 ? 0 : 3], v[k === 1 ? 2 : 5]) : 0); }
 let override = 0, overrideTarget = 0;
 const POI = [
@@ -3158,9 +3167,9 @@ const POI = [
 const fxState = { active: false, t: 0, sx: 0, sy: 0, sz: 0, ex: 0, ey: 0, ez: 0, light: -1, burst: 0 };
 const trail = new Float32Array(40 * 3); const sparks = new Float32Array(80 * 6);
 const queue = [];
-function launchStar(lightGlowIndex) {
+function launchStar(lightGlowIndex, done) {
   const g = lightGlowIndex * 12; fxState.ex = CPU.glow[g]; fxState.ey = CPU.glow[g + 1]; fxState.ez = CPU.glow[g + 2];
-  fxState.sx = fxState.ex - 40; fxState.sy = fxState.ey + 55; fxState.sz = fxState.ez - 60; fxState.t = 0; fxState.active = true; fxState.light = lightGlowIndex; fxState.burst = -1;
+  fxState.sx = fxState.ex - 40; fxState.sy = fxState.ey + 55; fxState.sz = fxState.ez - 60; fxState.t = 0; fxState.active = true; fxState.light = lightGlowIndex; fxState.burst = -1; fxState.done = done;
   for (let i = 0; i < 40; i++) { trail[i * 3] = fxState.sx; trail[i * 3 + 1] = fxState.sy; trail[i * 3 + 2] = fxState.sz; }
 }
 function updateFx(dt) {
@@ -3174,7 +3183,7 @@ function updateFx(dt) {
     for (let i = 0; i < 40; i++) { const o = i * 12, k = 1 - i / 40; F[o] = trail[i * 3]; F[o + 1] = trail[i * 3 + 1]; F[o + 2] = trail[i * 3 + 2]; F[o + 3] = (i === 0 ? 1.4 : .55) * k;
       F[o + 4] = 1; F[o + 5] = .85 - .2 * (1 - k); F[o + 6] = .5 + .4 * k; F[o + 7] = i; F[o + 8] = 1; }
   } else {
-    if (fxState.burst < 0) { fxState.burst = 0; setLightOn(fxState.light, true); for (let i = 0; i < 80; i++) { const a = rnd() * 6.28, b = rnd() * 3.14, s = 1.5 + rnd() * 4;
+    if (fxState.burst < 0) { fxState.burst = 0; setLightOn(fxState.light, true); if (fxState.done >= 0) treeDone(fxState.done); for (let i = 0; i < 80; i++) { const a = rnd() * 6.28, b = rnd() * 3.14, s = 1.5 + rnd() * 4;
       sparks[i * 6] = fxState.ex; sparks[i * 6 + 1] = fxState.ey; sparks[i * 6 + 2] = fxState.ez; sparks[i * 6 + 3] = Math.cos(a) * Math.sin(b) * s; sparks[i * 6 + 4] = Math.cos(b) * s + 1; sparks[i * 6 + 5] = Math.sin(a) * Math.sin(b) * s; } }
     fxState.burst += dt; const life = 1 - fxState.burst / 1.6;
     if (life <= 0) { fxState.active = false; return true; }
@@ -3319,26 +3328,28 @@ const SND = (() => {
 /* ================= 許願樹燈的狀態 ================= */
 let litShown = 0, glowDirty = false;
 function setLightOn(glowIndex, on) { CPU.glow[glowIndex * 12 + 8] = on ? 1 : 0; glowDirty = true; }
-let bonusShown = 0;
+function banner(big, small, mini) { const g = document.createElement("div"); g.className = "goal" + (mini ? " mini" : ""); g.innerHTML = `<div>${big}<small>${small}</small></div>`; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }
+const CN = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+// 一棵樹亮滿：點亮樹頂星星（第 3、7 棵另有達標慶祝，不重複顯示）
+function treeDone(ti) {
+  CPU.glow[STARS[ti] * 12 + 8] = 1; glowDirty = true;
+  const end = (ti + 1) * PER;
+  if (end !== GOAL && end < BONUS) banner(`第${CN[ti] || ti + 1}棵聖誕樹點亮了！`, `再 ${end + PER > BONUS ? BONUS - end : PER} 顆燈，點亮下一棵`, true);
+}
 function applyLit(n, animate, names) {
-  const mainT = Math.min(n, wishLights.length), bonusT = Math.max(0, Math.min(n - GOAL, bonusLights.length));
-  if (!animate || (mainT <= litShown && bonusT <= bonusShown)) {
-    for (let k = 0; k < wishLights.length; k++) CPU.glow[wishLights[wishOrder[k]] * 12 + 8] = k < mainT ? 1 : 0;
-    for (let k = 0; k < bonusLights.length; k++) CPU.glow[bonusLights[k] * 12 + 8] = k < bonusT ? 1 : 0;
-    litShown = mainT; bonusShown = bonusT;
+  const T = Math.min(n, ORDER.length);
+  if (!animate || T <= litShown) {
+    for (let k = 0; k < ORDER.length; k++) CPU.glow[ORDER[k] * 12 + 8] = k < T ? 1 : 0;
+    STARS.forEach((g, i) => { CPU.glow[g * 12 + 8] = T >= Math.min(ORDER.length, (i + 1) * PER) ? 1 : 0; });
+    litShown = T;
   } else {
     const ev = [];
-    for (let k = litShown; k < mainT; k++) ev.push([wishLights[wishOrder[k]], 0]);
-    for (let k = bonusShown; k < bonusT; k++) ev.push([bonusLights[k], bonusTreeOf[k]]);
-    ev.forEach((e, j) => { const nm = names ? names[ev.length - 1 - j] : null; queue.push([e[0], nm || null, e[1]]); });
-    litShown = mainT; bonusShown = bonusT;
+    for (let k = litShown; k < T; k++) ev.push([ORDER[k], TREE_OF[k], (k + 1) % PER === 0 || k === ORDER.length - 1 ? TREE_OF[k] : -1]);
+    ev.forEach((e, j) => { const nm = names ? names[ev.length - 1 - j] : null; queue.push([e[0], nm || null, e[1], e[2]]); });
+    litShown = T;
   }
-  CPU.glow[WISH_STAR * 12 + 8] = n >= GOAL ? 1 : 0;
-  for (const g of bonusStars) CPU.glow[g * 12 + 8] = BONUS_N > 0 && n >= BONUS ? 1 : 0;
   glowDirty = true;
-  CPU.pl[WISH_PL * 4 + 3] = .3 + 2.6 * Math.min(1, n / GOAL);
-  const bf = BONUS_N > 0 ? Math.max(0, Math.min(1, (n - GOAL) / BONUS_N)) : 0;
-  CPU.pl[BONUS_PL * 4 + 3] = 1.6 * bf; CPU.pl[(BONUS_PL + 1) * 4 + 3] = 1.6 * bf;
+  TREE_PL.forEach((pl, i) => { const f = Math.max(0, Math.min(1, (n - i * PER) / PER)); CPU.pl[pl * 4 + 3] = (i ? 0 : .3) + (i ? 1.8 : 2.6) * f; });
 }
 
 /* ================= 主迴圈 ================= */
@@ -3367,7 +3378,7 @@ function frame(now) {
     if (avg > (LITE ? .038 : .026) && scale > (LITE ? .35 : .45)) { scale = Math.max(LITE ? .35 : .45, scale - .1); resize(); } else if (avg < (LITE ? .025 : .015) && scale < 1) { scale = Math.min(1, scale + .05); resize(); } }
   // 有新燈：鏡頭轉向許願樹，流星飛過去點燈
   if (!SL.active && !fxState.active && !queue.length && time > SL.next) { SL.active = true; SL.t = +((location.hash.match(/st=(\d+)/) || [0, 0])[1]); SL.played = SL.t > 8; }
-  if (!SL.active && !fxState.active && queue.length && now > nextEvent) { const [gi, nm, tr] = queue.shift(); aimAt(tr); launchStar(gi); overrideTarget = 1; nextEvent = now + 3800; if (nm) showToast(nm); }
+  if (!SL.active && !fxState.active && queue.length && now > nextEvent) { const [gi, nm, tr, dn] = queue.shift(); aimAt(tr); launchStar(gi, dn); overrideTarget = 1; nextEvent = now + 3800; if (nm) showToast(nm); }
   if (!fxState.active && !queue.length) overrideTarget = 0;
   override += (overrideTarget - override) * Math.min(1, dt * .9);
   tourClock += dt * (1 - override * .9);
@@ -3381,6 +3392,7 @@ function frame(now) {
     cam[3] += (SL.tx - cam[3]) * w; cam[4] += (SL.ty - cam[4]) * w; cam[5] += (SL.tz - cam[5]) * w;
   }
   if (override > .001) for (let k = 0; k < 6; k++) cam[k] += (TREEVIEW[k] - cam[k]) * override;
+  if (override > .001) { const r = Math.hypot(cam[0], cam[2] - .5), R = 13; if (r < R) { const w = Math.min(1, override * 3), k = 1 + (R / Math.max(r, .01) - 1) * w; cam[0] *= k; cam[2] = .5 + (cam[2] - .5) * k; cam[1] = Math.max(cam[1], cam[1] + (2 + (R - r) * .6 - cam[1]) * w); } }   // 鏡頭轉場時繞過小木屋
   const ex = cam[0], ey = Math.max(cam[1], ground(cam[0], cam[2]) + 1.2), ez = cam[2];
   lookAt(V, ex, ey, ez, cam[3], cam[4], cam[5]);
   const asp = canvas.width / canvas.height, fov = asp < 1 ? 1.15 : .95;
@@ -3446,8 +3458,9 @@ function hudTick() {
 function setHud(n, recent) {
   const bonus = BONUS_N > 0 && n >= GOAL, goal = bonus ? BONUS : GOAL;
   $("#lit").textContent = n; $("#goalN").textContent = goal; $("#bar").style.width = Math.min(100, n / goal * 100) + "%";
-  $("#hudTitle").textContent = !bonus ? "全校許願樹" : n >= BONUS ? "全校點亮聖誕森林！" : "加碼挑戰：聖誕森林";
-  $("#hudSub").textContent = !bonus ? "每完成一次聖誕閱讀闖關，就點亮一顆燈" : n >= BONUS ? "謝謝每一位聖誕故事收藏家" : `許願樹已點亮！再 ${BONUS - n} 位同學，點亮另外兩棵聖誕樹`;
+  const lit = Math.min(DT.length, Math.floor(n / PER)), cur = Math.min(DT.length, lit + 1);
+  $("#hudTitle").textContent = !bonus ? "點亮聖誕森林" : n >= BONUS ? "全校點亮聖誕森林！" : "加碼挑戰：聖誕森林";
+  $("#hudSub").textContent = n >= BONUS ? "謝謝每一位聖誕故事收藏家" : `已點亮 ${lit} / ${DT.length} 棵樹・第 ${cur} 棵還差 ${cur * PER - n} 顆燈`;
   if (recent) $("#recent").innerHTML = recent.length ? recent.slice(0, 4).map((r) => `<div>✦ ${esc(r.cls)} 班 ${esc(r.name)}<em>${ago(r.at)}</em></div>`).join("") : "<div>還沒有人點燈，快來當第一位！</div>";
 }
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3459,8 +3472,8 @@ function onStats(n, recent) {
   const names = (recent || []).map((r) => `${r.cls} 班 ${r.name}`);
   applyLit(n, !firstLoad, names);
   setHud(n, recent);
-  if (!firstLoad && BONUS_N > 0 && n >= BONUS && lastN < BONUS) { SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = "<div>加碼挑戰成功！<small>全校點亮了聖誕森林</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
-  if (!firstLoad && n >= GOAL && lastN < GOAL && !goalCelebrated) { goalCelebrated = true; SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = "<div>目標達成！<small>全校一起點亮了許願樹</small></div>"; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
+  if (!firstLoad && BONUS_N > 0 && n >= BONUS && lastN < BONUS) { SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = `<div>加碼挑戰成功！<small>全校點亮了 ${DT.length} 棵聖誕樹</small></div>`; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
+  if (!firstLoad && n >= GOAL && lastN < GOAL && !goalCelebrated) { goalCelebrated = true; SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = `<div>目標達成！<small>全校一起點亮了 ${Math.ceil(GOAL / PER)} 棵聖誕樹</small></div>`; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
   firstLoad = false; lastN = n;
 }
 async function load() {
