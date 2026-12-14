@@ -145,8 +145,8 @@ function drawTree(cx, top, bottom, half, n, prefix, starId, starR) {
   body += `<path class="topstar" id="${starId}" d="${starPath(cx, top, starR, starR * .41)}" fill="#6B5A2E" stroke="#E9B949" stroke-width="4" stroke-linejoin="round"/>`;
   return pts.length;
 }
-// [中心x, 樹頂y, 樹底y, 半寬]，依點亮順序：中間 → 左右 → 更外側
-const LAYOUT = [[500, 190, 880, 160], [318, 360, 830, 112], [682, 360, 830, 112], [168, 440, 780, 90], [832, 440, 780, 90], [52, 520, 730, 66], [948, 520, 730, 66]];
+// [中心x, 樹頂y, 樹底y, 半寬]，依點亮順序：中間 → 左右 → 更外側 → 右前方小樹
+const LAYOUT = [[500, 190, 880, 160], [318, 360, 830, 112], [682, 360, 830, 112], [168, 440, 780, 90], [832, 440, 780, 90], [52, 520, 730, 66], [948, 520, 730, 66], [900, 715, 935, 58]];
 const NT = Math.max(1, Math.min(LAYOUT.length, Math.ceil(BONUS / PER)));
 const N = NT * PER;
 LAYOUT.slice(0, NT).map((t, i) => [t, i]).sort((p, q) => p[0][2] - q[0][2])   // 後面的樹先畫

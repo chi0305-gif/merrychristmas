@@ -962,8 +962,8 @@ window.QUEST_CONFIG = {
   treeLights: 100,
   // 第一階段目標（300 = 點亮 3 棵樹，達成時雪橇登場）
   treeGoal: 300,
-  // 加碼挑戰：最終目標（700 = 點亮全部 7 棵樹）
-  treeBonusGoal: 700,
+  // 加碼挑戰：最終目標（800 = 點亮全部 8 棵樹，全校約 800 位學生）
+  treeBonusGoal: 800,
   gameUrl: "https://chi0305-gif.github.io/merrychristmas/",
   // 完賽驗證碼用的鹽值（請在活動前改成只有工作人員知道的字串）
   salt: "dede-xmas-2026",

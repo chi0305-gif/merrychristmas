@@ -307,13 +307,14 @@ const POINT_LIGHTS = [];                         // [x,y,z,強度, r,g,b]
 const GLOWS = [];                                // 靜態光點 [x,y,z,size, r,g,b,phase, on,sway,tw,0]
 /* 小木屋周圍的裝飾聖誕樹（依序點亮）：[x, z, 高度, 鏡頭位置x, 鏡頭高, 鏡頭位置z, 看向高度] */
 const DT_ALL = [
-  [WT[0], WT[2], WT_H, WT[0] - 4, 3.2, WT[2] + 14, 6.2],
-  [-14, 8, 6.5, -17, 2.8, 18, 3.8],
-  [-9, -17, 7.5, -12.5, 3, -6, 4.5],
-  [2.4, -16.1, 8, 4.4, 3.8, -29.4, 4.4],
-  [-20, -2, 7, -23.6, 3.5, 9.5, 3.9],
-  [-19.4, -11.1, 8.5, -31.6, 4.0, -18.1, 4.7],
-  [10.6, -13.3, 7, 18.1, 3.4, -22.8, 3.9],
+  [WT[0], WT[2], WT_H, WT[0] - 4, 3.2, WT[2] + 14, 6.2],          // 1 許願樹（小木屋右邊，最大棵）
+  [-13, 6, 7, -24.0, 3.4, 11.1, 3.9],
+  [8, -8, 6, 15.6, 3.1, -15.6, 3.3],
+  [6, -17, 7.5, 10.2, 3.6, -29.0, 4.1],
+  [-25, -5, 8.5, -38.8, 4.0, -7.8, 4.7],
+  [-6, -24, 9, -9.6, 4.2, -38.3, 5.0],
+  [-19, -18, 6.5, -27.3, 3.3, -25.9, 3.6],
+  [-33, 7, 6, -43.6, 3.1, 9.2, 3.3],
 ];
 const DT = DT_ALL.slice(0, Math.max(1, Math.min(DT_ALL.length, Math.ceil(BONUS / PER))));
 let ORDER = [], TREE_OF = [], STARS = [], TREE_PL = [];   // 燈的點亮順序、所屬的樹、每棵樹的星星與光源
@@ -499,9 +500,12 @@ function buildStatic() {
 
 function segD(px, pz, ax, az, bx, bz) { const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz))); return Math.hypot(px - ax - vx * t, pz - az - vz * t); }
 function buildTreeInstances() {
-  const PATH = []; const tmp = new Float32Array(6); for (let i = 0; i < 400; i++) { tourAt(i / 400 * tourLen, tmp); PATH.push(tmp[0], tmp[2]); }
+  const PATH = [], SIGHT = []; const tmp = new Float32Array(6); for (let i = 0; i < 400; i++) { tourAt(i / 400 * tourLen, tmp); PATH.push(tmp[0], tmp[2]); if (i % 4 === 0 && tmp[1] < 15) SIGHT.push(tmp[0], tmp[2], tmp[3], tmp[5]); }
   const list = [];
-  const ok = (x, z) => { const r = Math.hypot(x, z); if (r < 13) return false; for (const d of DT_ALL) { if (Math.hypot(x - d[0], z - d[1]) < (d[2] > 9 ? 7 : 5.5)) return false; if (segD(x, z, d[3], d[5], d[0], d[1]) < 3.5) return false; } if (x > -4 && x < 5 && z > 3 && z < 45) return false; for (let i = 0; i < PATH.length; i += 2) if (Math.hypot(x - PATH[i], z - PATH[i + 1]) < 8) return false; return true; };
+  const ok = (x, z) => { const r = Math.hypot(x, z); if (r < 13) return false; for (let i = 0; i < SIGHT.length; i += 4) { const dx = SIGHT[i + 2] - SIGHT[i], dz = SIGHT[i + 3] - SIGHT[i + 1], L = Math.hypot(dx, dz) || 1, px = x - SIGHT[i], pz = z - SIGHT[i + 1], al = (px * dx + pz * dz) / L;
+      if (al > 0 && al < L && Math.abs(px * dz - pz * dx) / L < 2.5 + al * .3) return false; }   // 導覽鏡頭和目標之間不放樹（避免擋住畫面）
+    if (z > 12 && z < 30 && x > -80 && x < 22) return false;   // 雪橇在雪地奔馳的路段和跟拍鏡頭
+    for (const d of DT_ALL) { if (Math.hypot(x - d[0], z - d[1]) < (d[2] > 9 ? 7 : 5.5)) return false; if (segD(x, z, d[3], d[5], d[0], d[1]) < 3.5) return false; } if (x > -4 && x < 5 && z > 3 && z < 45) return false; for (let i = 0; i < PATH.length; i += 2) if (Math.hypot(x - PATH[i], z - PATH[i + 1]) < 8) return false; return true; };
   let tries = 0;
   while (list.length < (LITE ? 180 : 330) && tries < 6000) {
     tries++;
@@ -790,7 +794,7 @@ const KEYS = [
   [[17.5, 1.4, 15], [11.5, 7.5, 4.5], 9],
   [[24, 6, 4], [11.5, 6, 4.5], 8],
   [[-6, 22, 38], [-20, 18, -120], 10],
-  [[-22, 4, 22], [-14, 4, 8], 8],
+  [[-22, 4, 22], [-13, 4, 6], 8],
   [[-10, 3, 18], [2.6, 6.5, -1.2], 8],
 ];
 const keyT = []; let tourLen = 0; for (const k of KEYS) { keyT.push(tourLen); tourLen += k[2]; }
@@ -808,8 +812,8 @@ function aimAt(tree) { const v = VIEWS[tree]; for (let k = 0; k < 6; k++) TREEVI
 let override = 0, overrideTarget = 0;
 const POI = [
   [0, 2.5, 0, "聖誕小木屋 Christmas Cabin"], [-2.3, 1.5, 3.1, "溫暖壁爐 Warm Hearth"], [11.5, 6, 4.5, "許願樹 Wishing Tree"],
-  [6.5, 1.5, 11, "雪人 Snowman"], [-14, 4, 8, "聖誕樹 Christmas Tree"], [-20, 18, -120, "北極光 Aurora"], [2.6, 6.5, -1.2, "石砌煙囪 Chimney"],
-  [-9, 4.5, -17, "聖誕樹 Christmas Tree"],
+  [6.5, 1.5, 11, "雪人 Snowman"], [-13, 4, 6, "聖誕樹 Christmas Tree"], [-20, 18, -120, "北極光 Aurora"], [2.6, 6.5, -1.2, "石砌煙囪 Chimney"],
+  [6, 4.5, -17, "聖誕樹 Christmas Tree"],
   [0, -999, 0, "飛天雪橇 Flying Sleigh"]
 ];
 
