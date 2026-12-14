@@ -881,7 +881,7 @@ function updateSleigh(dt, time) {
   if (SL.active) {
     SL.t += dt; const t = SL.t;
     if (!SL.played && t >= 7.6) { SL.played = true; SND.entrance(); }
-    if (t > 31) { SL.active = false; SL.next = time + 150; }
+    if (t > 31) { SL.active = false; SL.next = time + 30 * 60 - 31; }   // 每 30 分鐘出場一次（從這趟出發算起）
     poseAt(t, 0, 0, M_SL);
     const onGround = t < 8;
     for (let i = 0; i < 5; i++) { const ti = t + DEER[i][0], g = ti < 8.4; poseAt(ti, DEER[i][1], g ? Math.abs(Math.sin(time * 11 + i * .9)) * .13 : 0, M_DEER[i]); }
