@@ -186,7 +186,7 @@ function setLit(n, recent) {
     : `已點亮 <b>${full}</b> / ${NT} 棵樹，再 <b>${cur * PER - n}</b> 位同學完成闖關，就能點亮第${CN[cur - 1] || cur}棵樹！`;
   const showGoal = (html) => { const g = $("#goalBox"); g.innerHTML = `<div>${html}</div>`; g.hidden = false; setTimeout(() => (g.hidden = true), 6500); };
   if (n >= GOAL && !goalShown && prev < GOAL && prev > 0) { goalShown = true; showGoal(`🎄 目標達成！<small>全校一起點亮了 ${Math.ceil(GOAL / PER)} 棵聖誕樹</small>`); }
-  else if (BONUS > GOAL && n >= BONUS && !bonusShownGoal && prev < BONUS && prev > 0) { bonusShownGoal = true; showGoal(`🎄 加碼挑戰成功！<small>全校點亮了 ${NT} 棵聖誕樹</small>`); }
+  else if (BONUS > GOAL && n >= BONUS && !bonusShownGoal && prev < BONUS && prev > 0) { bonusShownGoal = true; showGoal(`🎄 全校一起點亮了 ${NT} 棵聖誕樹囉！`); }
   else if (prev > 0 && Math.floor(n / PER) > Math.floor(prev / PER) && n < BONUS) showGoal(`🎄 第${CN[full - 1] || full}棵聖誕樹點亮了！<small>繼續點亮下一棵</small>`);
   if (recent) {
     $("#recent").innerHTML = recent.length ? recent.slice(0, 6).map((r, i) => `<li><span class="dot" style="--c:${COLORS[i % COLORS.length]}"></span>${esc(r.cls)} 班 ${esc(r.name)} 點亮了一顆燈<span class="t">${ago(r.at)}</span></li>`).join("")

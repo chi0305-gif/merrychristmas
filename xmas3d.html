@@ -1153,7 +1153,7 @@ function onStats(n, recent) {
   const names = (recent || []).map((r) => `${r.cls} 班 ${r.name}`);
   applyLit(n, !firstLoad, names);
   setHud(n, recent);
-  if (!firstLoad && BONUS_N > 0 && n >= BONUS && lastN < BONUS) { SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = `<div>加碼挑戰成功！<small>全校點亮了 ${DT.length} 棵聖誕樹</small></div>`; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
+  if (!firstLoad && BONUS_N > 0 && n >= BONUS && lastN < BONUS) { SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = `<div>全校一起點亮了 ${DT.length} 棵聖誕樹囉！</div>`; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
   if (!firstLoad && n >= GOAL && lastN < GOAL && !goalCelebrated) { goalCelebrated = true; SL.next = Math.min(SL.next, SL.clock + 9); setTimeout(() => { const g = document.createElement("div"); g.className = "goal"; g.innerHTML = `<div>目標達成！<small>全校一起點亮了 ${Math.ceil(GOAL / PER)} 棵聖誕樹</small></div>`; $("#fx").appendChild(g); setTimeout(() => g.remove(), 7200); }, 3000); }
   firstLoad = false; lastN = n;
 }
