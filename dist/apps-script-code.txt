@@ -10,9 +10,9 @@
 const TOKEN = 'swsh-xmas-2026';
 
 const HEAD = ['班級', '座號', '姓名', '開始時間', '第1關', '第2關', '第3關', '第4關', '第5關',
-  '完賽時間', '總用時', '總雪花', '兌換時間', '最後更新', '紀錄ID'];
+  '完賽時間', '總用時', '總雪花', '兌換時間', '最後更新', '紀錄ID', '聖誕願望'];
 // 欄位位置（從 0 開始）
-const COL = { cls: 0, seat: 1, name: 2, start: 3, stage1: 4, finish: 9, elapsed: 10, stars: 11, redeem: 12, updated: 13, id: 14 };
+const COL = { cls: 0, seat: 1, name: 2, start: 3, stage1: 4, finish: 9, elapsed: 10, stars: 11, redeem: 12, updated: 13, id: 14, wish: 15 };
 
 /** 第一次使用或更新程式後執行一次：建立／整理「總表」 */
 function setup() {
@@ -86,6 +86,7 @@ function doPost(e) {
     if (d.token !== TOKEN) return json_({ ok: false, msg: 'bad token' });
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sum = getSummary_(ss);
+    if (sum.getRange(1, HEAD.length).getValue() !== '聖誕願望') sum.getRange(1, 1, 1, HEAD.length).setValues([HEAD]);
     const now = new Date();
     const n = HEAD.length;
     const last = sum.getLastRow();
@@ -99,6 +100,7 @@ function doPost(e) {
     if (d.type === 'stage' && d.stage >= 1 && d.stage <= 5) row[COL.stage1 + d.stage - 1] = txt_(d.dur || '完成');
     if (d.type === 'finish') { CacheService.getScriptCache().remove('stats'); row[COL.finish] = now; row[COL.elapsed] = txt_(d.elapsed); row[COL.stars] = txt_(d.total + '/15'); }
     if (d.type === 'redeem') row[COL.redeem] = now;
+    if (d.wish) row[COL.wish] = txt_(String(d.wish).slice(0, 40));
     row[COL.updated] = now; row[COL.id] = d.sid;
     sum.getRange(r, 1, 1, n).setValues([row]);
 
@@ -123,7 +125,7 @@ function getSummary_(ss) {
 function styleHead_(sh) {
   sh.setFrozenRows(1);
   sh.getRange(1, 1, 1, HEAD.length).setFontWeight('bold').setBackground('#C23A2E').setFontColor('#FFFFFF');
-  sh.hideColumns(HEAD.length);
+  sh.hideColumns(COL.id + 1);
 }
 
 /** 加上 ' 讓試算表把內容當文字（避免「6:40」被當成時間） */

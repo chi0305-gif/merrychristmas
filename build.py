@@ -6,6 +6,10 @@ cfg = (root / "config.js").read_text(encoding="utf-8")
 tag = '<script src="config.js"></script>'
 assert tag in html
 out = html.replace(tag, "<script>\n" + cfg + "\n</script>")
+import base64 as _b64
+_stamp = "data:image/webp;base64," + _b64.b64encode((root / "assets" / "pass-stamp-gold.webp").read_bytes()).decode()
+assert "assets/pass-stamp-gold.webp" in out
+out = out.replace("assets/pass-stamp-gold.webp", _stamp)
 for ext in ("html", "txt"):
     (root / "dist" / f"dede-quest.{ext}").write_text(out, encoding="utf-8")
 print("built", len(out), "chars")

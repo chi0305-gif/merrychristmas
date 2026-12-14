@@ -425,6 +425,7 @@ details.cb[open] summary { margin-bottom: 8px; }
 .gift.open .pup { transform: translateY(0); }
 .gift .lock { transition: opacity .3s; }
 .gift.open .lock { opacity: 0; }
+.wishform { display: grid; gap: 10px; }
 .lockrow { display: flex; justify-content: center; gap: 10px; }
 .lockrow .slot { width: 60px; min-height: 60px; font-size: 24px; border-color: var(--gold); }
 .lockrow .slot.filled { background: var(--gold-soft); border-color: var(--gold); }
@@ -551,7 +552,7 @@ details.cb[open] summary { margin-bottom: 8px; }
 .sline i { display: block; border-top: 1.5px solid #8E2A22; }
 .sline small { font-size: 11px; letter-spacing: .25em; color: #8E2A22; padding-left: 4px; }
 .cert-santa { position: absolute; left: -4px; bottom: -6px; width: 112px; pointer-events: none; }
-.seal-stamp { position: absolute; right: 2px; top: -46px; width: 96px; transform: rotate(-14deg); opacity: .92; animation: stampin .55s cubic-bezier(.3,1.6,.5,1) both; }
+.seal-stamp { position: absolute; right: 2px; top: -50px; width: 96px; height: auto; transform: rotate(-8deg); opacity: 1; animation: stampin .55s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes stampin { from { transform: rotate(-30deg) scale(2.4); opacity: 0; } }
 .redeem-tip { text-align: center; font-size: 15px; }
 .tree-note { text-align: center; font-size: 15px; background: #E3F4EC; color: #1D5C3A; border-radius: 14px; padding: 10px 12px; line-height: 1.6; }
@@ -1484,37 +1485,32 @@ const STAGES = {
       opts: ["閱讀讓愛與溫暖延續", "禮物越多越幸福", "聖誕節只要交換禮物", "閱讀是一件很困難的事"],
       ans: 0,
       hints: ["回想四個通關字：<b>暖、愛、讀、閱</b>，哪一句全部用上了？", "聖誕老人的信、雪人、麋鹿和密碼，都在說同一件事。"],
-      onDone: (w) => lockStep(w)
+      onDone: (w) => wishStep(w)
     });
-    function lockStep(w1) {
-      const target = ["閱", "讀", "愛", "暖"];
-      const placed = []; let wrong = 0;
+    function wishStep(w1) {
       const box = document.createElement("div"); box.className = "play";
-      box.innerHTML = `<p class="q">最後一步：把四個通關字，<b>依照它們在句子裡出現的順序</b>放進鎖孔！</p>
-        <div class="lockrow" id="lockrow">${target.map((_, i) => `<div class="slot" aria-label="鎖孔 ${i + 1}"></div>`).join("")}</div>
-        <div class="tiles chars" id="chars">${shuffle(chars.slice()).map((c, k) => `<button class="tile" data-c="${c}" style="--rot:${[-5, 4, -3, 5][k]}deg">${c}</button>`).join("")}</div>`;
+      box.innerHTML = `<p class="q">最後一步：DeDe 想把一份願望放進禮物盒，交給聖誕老人。<br>寫下<b>你今年最想要的聖誕禮物</b>吧！</p>
+        <form class="wishform" id="wishForm" novalidate>
+          <label class="field" for="wishInput">我最想要的聖誕禮物是⋯⋯
+            <input class="input" id="wishInput" maxlength="20" autocomplete="off" placeholder="例如：一本新的小說、和家人去旅行">
+          </label>
+          <p class="err" id="wishErr"></p>
+          <button class="btn" type="submit">放進禮物盒，送出願望</button>
+        </form>`;
       el.appendChild(box); box.scrollIntoView({ behavior: "smooth", block: "center" });
-      setTip("句子是：「<b>閱讀讓愛與溫暖延續</b>」。照順序放進去！");
-      const row = $("#lockrow", box);
-      $("#chars", box).addEventListener("click", (e) => {
-        const t = e.target.closest(".tile"); if (!t || t.classList.contains("used")) return;
-        placed.push(t.dataset.c); t.classList.add("used"); audio.play("tap");
-        row.querySelectorAll(".slot").forEach((s, i) => { s.textContent = placed[i] || ""; s.classList.toggle("filled", !!placed[i]); });
-        if (placed.length === 4) {
-          if (placed.join() === target.join()) {
-            row.classList.add("good");
-            setTimeout(() => {
-              $("#gift", el).classList.add("open"); audio.play("win"); confetti();
-              $("#gift", el).scrollIntoView({ behavior: "smooth", block: "center" });
-              setTip("<b>喀啦！</b>禮物盒打開了⋯⋯DeDe 跳了出來！");
-              setTimeout(() => done(Math.max(1, starsFor(w1 + wrong))), 1900);
-            }, 350);
-          } else {
-            wrong++; audio.play("no"); shake(row);
-            setTip("順序不對喔！句子從「<b>閱</b>」開始。");
-            setTimeout(() => { placed.length = 0; row.querySelectorAll(".slot").forEach((s) => { s.textContent = ""; s.classList.remove("filled"); }); box.querySelectorAll(".tile").forEach((t) => t.classList.remove("used")); }, 700);
-          }
-        }
+      setTip("想要什麼都可以寫，<b>20 個字以內</b>就好！");
+      $("#wishForm", box).addEventListener("submit", (e) => {
+        e.preventDefault();
+        const v = $("#wishInput", box).value.trim();
+        if (!v) { $("#wishErr", box).textContent = "寫下一個願望，禮物盒才會打開喔！"; shake($("#wishInput", box)); return; }
+        S.wish = v; save();
+        $("#wishInput", box).disabled = true; box.querySelector("button").disabled = true;
+        setTimeout(() => {
+          $("#gift", el).classList.add("open"); audio.play("win"); confetti();
+          $("#gift", el).scrollIntoView({ behavior: "smooth", block: "center" });
+          setTip(`<b>喀啦！</b>禮物盒打開了⋯⋯DeDe 會把你的願望「<b>${esc(v)}</b>」交給聖誕老人！`);
+          setTimeout(() => done(Math.max(1, starsFor(w1))), 2200);
+        }, 300);
       });
     }
   }
@@ -1528,7 +1524,7 @@ function finishStage(id, stars) {
   save(); updateBar();
   if (first) {
     report("stage", { stage: id, stars: S.done[id].stars, dur: fmtZh(S.done[id].at - ((S.stageStart || {})[id] || S.done[id].at)), elapsed: fmtZh(Date.now() - S.startedAt) });
-    if (id === 5) report("finish", { stage: 5, elapsed: fmtZh(S.finishedAt - S.startedAt), total: C.stages.reduce((a, s) => a + (S.done[s.id] ? S.done[s.id].stars : 0), 0) });
+    if (id === 5) report("finish", { stage: 5, wish: S.wish || "", elapsed: fmtZh(S.finishedAt - S.startedAt), total: C.stages.reduce((a, s) => a + (S.done[s.id] ? S.done[s.id].stars : 0), 0) });
   }
   if (id !== 5) { audio.play("win"); confetti(0.45); }
   openReward(id, stars, false);
@@ -1723,15 +1719,7 @@ const SANTA_PEEK = `<path d="M8 230 V150 Q10 108 74 106 Q142 108 148 158 V230Z" 
 const CERT_SANTA = `<svg class="cert-santa" viewBox="0 0 160 230" aria-hidden="true">${SANTA_PEEK}</svg>`;
 let stampN = 0;
 function stampSVG(ts) {
-  const id = "ring" + (++stampN), d = new Date(ts);
-  return `<svg class="seal-stamp" viewBox="0 0 120 120" aria-label="已兌換 ${fmtDate(ts)}">
-    <defs><path id="${id}" d="M60 60 m-41 0 a41 41 0 1 1 82 0 a41 41 0 1 1 -82 0"/></defs>
-    <circle cx="60" cy="60" r="54" fill="none" stroke="#B8862F" stroke-width="4"/><circle cx="60" cy="60" r="49" fill="none" stroke="#B8862F" stroke-width="1.2"/>
-    <circle cx="60" cy="60" r="31" fill="none" stroke="#B8862F" stroke-width="1.5"/>
-    <text font-size="10.5" font-weight="700" fill="#B8862F" letter-spacing="1.6" font-family="Noto Sans TC, sans-serif"><textPath href="#${id}" startOffset="0" textLength="248" lengthAdjust="spacing">★ SWSH LIBRARY ★ 四維圖書館</textPath></text>
-    <text x="60" y="58" text-anchor="middle" font-size="16" font-weight="700" fill="#B8862F" font-family="LXGW WenKai TC, serif">已兌換</text>
-    <text x="60" y="73" text-anchor="middle" font-size="9" font-weight="700" fill="#B8862F" font-family="Noto Sans TC, sans-serif">${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}</text>
-    <path d="M44 80 h32" stroke="#B8862F" stroke-width="1.2"/></svg>`;
+  return `<img class="seal-stamp" src="assets/pass-stamp-gold.webp" alt="館長已蓋章 ${fmtDate(ts)}">`;
 }
 
 /* ================= 小工具 ================= */
