@@ -3207,7 +3207,7 @@ const slA = new Float32Array(3), slB = new Float32Array(3), slQ = new Float32Arr
 const spd = new Float32Array(SFX_MAX * 8); let spHead = 2;
 function slPath(t, o) {
   if (t < 8) { const x = -70 + 10 * t; o[0] = x; o[2] = 14; o[1] = ground(x, 14); return; }
-  const s = t - 8, ex = Math.max(0, s - 12), th = 1.06 - .9 * s, r = 10.3 + 2 * s + ex * ex * 3;
+  const s = t - 8, ex = Math.max(0, s - 8), th = 1.06 - .9 * s, r = 10.3 + 2 * s + ex * ex * 3;
   o[0] = 5 + Math.cos(th) * r; o[2] = 5 + Math.sin(th) * r;
   o[1] = 2 * s + .5 * s * s + ex * ex * .8 + ground(o[0], o[2]) * Math.max(0, 1 - s / 3);
 }
@@ -3225,13 +3225,14 @@ function poseAt(t, lat, bob, M) {
 }
 function emit(x, y, z, vx, vy, vz, life, kind) { const o = spHead * 8; spd[o] = x; spd[o + 1] = y; spd[o + 2] = z; spd[o + 3] = vx; spd[o + 4] = vy; spd[o + 5] = vz; spd[o + 6] = life; spd[o + 7] = kind; spHead++; if (spHead >= SFX_MAX) spHead = 2; }
 let slAlive = false;
+const SL_END = 22;   // 雪橇一趟的長度（秒）：雪地奔馳 8 秒，繞過許願樹升空，約第 20 秒飛遠消失
 function updateSleigh(dt, time) {
   SL.clock = time;
   if (SL.trackA > 0 && !SL.active) SL.trackA = Math.max(0, SL.trackA - dt / 45);
   if (SL.active) {
     SL.t += dt; const t = SL.t;
     if (!SL.played && t >= 7.6) { SL.played = true; SND.entrance(); }
-    if (t > 31) { SL.active = false; SL.next = time + 30 * 60 - 31; }   // 每 30 分鐘出場一次（從這趟出發算起）
+    if (t > SL_END) { SL.active = false; SL.next = time + 30 * 60 - SL_END; }   // 每 30 分鐘出場一次（從這趟出發算起）
     poseAt(t, 0, 0, M_SL);
     const onGround = t < 8;
     for (let i = 0; i < 5; i++) { const ti = t + DEER[i][0], g = ti < 8.4; poseAt(ti, DEER[i][1], g ? Math.abs(Math.sin(time * 11 + i * .9)) * .13 : 0, M_DEER[i]); }
@@ -3307,7 +3308,22 @@ const SND = (() => {
       if (!ctx) unlock();
       if (ctx && !ready()) { ctx.resume().then(() => { if (ready()) this.entrance(); }).catch(() => {}); return; }
       if (!ready()) return;
-      if (clip) { const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = clip; g.gain.value = 1.1; src.connect(g); g.connect(ctx.destination); src.start(ctx.currentTime + .02); return; }
+      if (clip) {
+        // 雪橇越飛越高越遠：聲音慢慢變小、變悶，留下回音，到雪橇消失（約 14 秒後）剛好淡完
+        const t0 = ctx.currentTime + .02, fade = t0 + 3, end = t0 + (SL_END - 7.6);
+        const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+        src.buffer = clip; lp.type = "lowpass"; lp.Q.value = .5;
+        lp.frequency.setValueAtTime(16000, t0); lp.frequency.setValueAtTime(16000, fade); lp.frequency.exponentialRampToValueAtTime(900, end);
+        g.gain.setValueAtTime(1.1, t0); g.gain.setValueAtTime(1.1, fade); g.gain.exponentialRampToValueAtTime(.55, fade + 4); g.gain.linearRampToValueAtTime(0, end);
+        // 回音：每次重複都更小聲、更悶，像聲音在夜空裡散開
+        const send = ctx.createGain(), d = ctx.createDelay(1), fb = ctx.createGain(), dl = ctx.createBiquadFilter();
+        send.gain.value = .6; d.delayTime.value = .5; fb.gain.value = .8; dl.type = "lowpass"; dl.frequency.value = 3200;
+        src.connect(lp); src.connect(send); send.connect(d); d.connect(dl); dl.connect(fb); fb.connect(d); dl.connect(lp);
+        lp.connect(g); g.connect(ctx.destination);
+        src.start(t0);
+        setTimeout(() => { try { g.disconnect(); fb.disconnect(); } catch (e) {} }, (end - ctx.currentTime + .5) * 1000);
+        return;
+      }
       // 音檔還沒載好或無法解碼時，改播合成的備用音效
       const t = ctx.currentTime + .05;
       // 1. 風聲 whoosh
@@ -3396,7 +3412,11 @@ function frame(now) {
     cam[3] += (SL.tx - cam[3]) * w; cam[4] += (SL.ty - cam[4]) * w; cam[5] += (SL.tz - cam[5]) * w;
   }
   if (override > .001) for (let k = 0; k < 6; k++) cam[k] += (TREEVIEW[k] - cam[k]) * override;
-  if (override > .001) { const r = Math.hypot(cam[0], cam[2] - .5), R = 13; if (r < R) { const w = Math.min(1, override * 3), k = 1 + (R / Math.max(r, .01) - 1) * w; cam[0] *= k; cam[2] = .5 + (cam[2] - .5) * k; cam[1] = Math.max(cam[1], cam[1] + (2 + (R - r) * .6 - cam[1]) * w); } }   // 鏡頭轉場時繞過小木屋
+  if (override > .001) { const r = Math.hypot(cam[0], cam[2] - .5), R = 13; if (r < R) { const w = Math.min(1, override * 3), k = 1 + (R / Math.max(r, .01) - 1) * w; cam[0] *= k; cam[2] = .5 + (cam[2] - .5) * k; } }   // 鏡頭轉場時繞過小木屋
+  for (let i = 0; i < DT.length; i++) {   // 鏡頭不穿過裝飾聖誕樹：太靠近時往外繞開
+    const d = DT[i], dx = cam[0] - d[0], dz = cam[2] - d[1], y = cam[1] - ground(d[0], d[1]);
+    if (y < d[2] + 1) { const rr = (.43 * (1 - Math.max(0, y) / d[2]) + .02) * d[2] * .93 + 1.3, r = Math.hypot(dx, dz); if (r < rr) { const k = rr / Math.max(r, .01); cam[0] = d[0] + dx * k; cam[2] = d[1] + dz * k; } }
+  }
   const ex = cam[0], ey = Math.max(cam[1], ground(cam[0], cam[2]) + 1.2), ez = cam[2];
   lookAt(V, ex, ey, ez, cam[3], cam[4], cam[5]);
   const asp = canvas.width / canvas.height, fov = asp < 1 ? 1.15 : .95;
