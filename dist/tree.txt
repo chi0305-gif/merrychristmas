@@ -84,7 +84,7 @@ h1 b { color: var(--gold); }
   <div class="panel">
     <div class="eyebrow" id="eventName">SWSH CHRISTMAS</div>
     <h1 id="title">全校一起<br>點亮<b>聖誕樹</b></h1>
-    <div class="count"><span class="n" id="lit">0</span><span class="of">/ <span id="goal">300</span> 顆燈</span></div>
+    <div class="count"><span class="n" id="lit">0</span><span class="of">/ <span id="goal">800</span> 顆燈</span></div>
     <div class="bar"><i id="bar"></i></div>
     <p class="hint" id="hint">每完成一次「叮叮噹！聖誕閱讀闖關」，就為聖誕樹點亮一顆燈！</p>
     <div class="recent"><h2>✦ 最新點燈</h2><ol id="recent"></ol></div>
@@ -2525,7 +2525,7 @@ function lightUp(list, count, prevCount, animate) {
 function setLit(n, recent) {
   const prev = shown; shown = n;
   lightUp(order, Math.min(n, N), Math.min(prev, N), prev > 0);
-  const bonus = BONUS > GOAL && n >= GOAL, goal = bonus ? BONUS : GOAL;
+  const bonus = BONUS > GOAL && n >= GOAL, goal = BONUS;   // 一律顯示全校總目標（800）
   const lit = $("#lit"); lit.textContent = n; $("#goal").textContent = goal;
   if (n > prev && prev > 0) { lit.classList.remove("bump"); void lit.offsetWidth; lit.classList.add("bump"); }
   $("#bar").style.width = Math.min(100, n / goal * 100) + "%";
@@ -2575,7 +2575,7 @@ function demo() {
 }
 
 /* ---------- 初始化 ---------- */
-$("#goal").textContent = GOAL;
+$("#goal").textContent = BONUS;
 $("#eventName").textContent = C.eventName || "SWSH CHRISTMAS";
 const url = C.gameUrl || location.href.replace(/tree\.html.*$/, "");
 $("#url").textContent = url.replace(/^https?:\/\//, "");
